@@ -1,0 +1,68 @@
+// Package media holds radio search, the stream proxy, preset storage and
+// helpers to understand presets created by other servers.
+package media
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"net/url"
+	"strings"
+)
+
+// ResolvedStation is what we could learn about a preset's radio station.
+type ResolvedStation struct {
+	Name      string `json:"name,omitempty"`
+	StreamURL string `json:"stream_url,omitempty"`
+	ImageURL  string `json:"image_url,omitempty"`
+	Via       string `json:"via,omitempty"` // host of the foreign server, if any
+}
+
+// ResolveForeignStation extracts station data from a LOCAL_INTERNET_RADIO
+// location that points at a community "orion" style server. These servers
+// encode the station as base64 JSON in a "data" query parameter, e.g.
+//
+//	http://soundploy.gmuth.de/v2/orion/station?data=eyJuYW1lIjoi...
+//
+// ok is false when the location carries no decodable station.
+func ResolveForeignStation(location string) (ResolvedStation, bool) {
+	u, err := url.Parse(location)
+	if err != nil {
+		return ResolvedStation{}, false
+	}
+
+	data := u.Query().Get("data")
+	if data == "" {
+		return ResolvedStation{}, false
+	}
+
+	raw, err := decodeBase64Loose(data)
+	if err != nil {
+		return ResolvedStation{}, false
+	}
+
+	var payload struct {
+		Name      string `json:"name"`
+		StreamURL string `json:"streamUrl"`
+		ImageURL  string `json:"imageUrl"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil || payload.StreamURL == "" {
+		return ResolvedStation{}, false
+	}
+
+	return ResolvedStation{
+		Name:      strings.TrimSpace(payload.Name),
+		StreamURL: strings.TrimSpace(payload.StreamURL),
+		ImageURL:  strings.TrimSpace(payload.ImageURL),
+		Via:       u.Hostname(),
+	}, true
+}
+
+func decodeBase64Loose(s string) ([]byte, error) {
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(s); err == nil {
+			return b, nil
+		}
+	}
+
+	return base64.StdEncoding.DecodeString(s)
+}

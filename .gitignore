@@ -1,0 +1,30 @@
+/bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# web
+server/web/node_modules/
+server/web/dist/
+
+# android
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+android/*.jks
+android/keystore.properties
+.idea/
+
+# runtime data
+/data/
+/backups/
+*.db
+*.db-wal
+*.db-shm
+
+.DS_Store
+
+# local firmware packages and vendor files (never commit)
+/_own/
