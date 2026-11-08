@@ -29,7 +29,7 @@ class PlayPauseTileService : TileService() {
             selection.current.collect { d ->
                 val tile = qsTile ?: return@collect
                 tile.label = d?.name ?: getString(io.github.mortendnk.touchhub.R.string.tile_label)
-                if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = d?.nowPlaying?.let { np -> if (np.standby) getString(io.github.mortendnk.touchhub.R.string.standby) else np.station ?: np.source }
+                if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = d?.nowPlaying?.let { np -> if (np.standby) getString(io.github.mortendnk.touchhub.R.string.standby) else io.github.mortendnk.touchhub.feature.speakers.playingText(this@PlayPauseTileService, np) }
                 tile.state = when {
                     d == null || !d.online -> Tile.STATE_UNAVAILABLE
                     d.nowPlaying?.isPlaying == true -> Tile.STATE_ACTIVE

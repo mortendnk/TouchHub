@@ -115,13 +115,24 @@ private fun DeviceRow(d: Device, active: Boolean, modifier: Modifier, onClick: (
 }
 
 @Composable
-fun sourceLabel(source: String, account: String?): String = when (source) {
-    "PRODUCT" -> if (account == "TV" || account == null) stringResource(R.string.source_tv) else account.replace('_', ' ')
+fun sourceLabel(source: String, account: String?): String = sourceText(androidx.compose.ui.platform.LocalContext.current, source, account)
+
+/** Readable name of a source, also outside Compose (notification, tile, widget). */
+fun sourceText(context: android.content.Context, source: String, account: String?): String = when (source) {
+    "PRODUCT" -> if (account == "TV" || account == null) context.getString(R.string.source_tv) else account.replace('_', ' ')
     "BLUETOOTH" -> "Bluetooth"
     "AUX" -> "AUX"
-    "LOCAL_INTERNET_RADIO", "TUNEIN", "RADIO_BROWSER" -> stringResource(R.string.internet_radio)
+    "LOCAL_INTERNET_RADIO", "TUNEIN", "RADIO_BROWSER" -> context.getString(R.string.internet_radio)
     "UPNP", "STORED_MUSIC" -> "DLNA"
     "SPOTIFY" -> "Spotify"
     "AIRPLAY" -> "AirPlay"
     else -> source
 }
+
+/** What a speaker plays, as the app shows it: a TV input by its name, else station or title. */
+fun playingText(context: android.content.Context, np: io.github.mortendnk.touchhub.model.NowPlaying): String =
+    if (np.source == "PRODUCT") {
+        sourceText(context, np.source, np.sourceAccount)
+    } else {
+        np.station ?: np.itemName ?: np.track ?: sourceText(context, np.source, np.sourceAccount)
+    }

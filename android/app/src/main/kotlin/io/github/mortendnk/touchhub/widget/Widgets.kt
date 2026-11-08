@@ -141,7 +141,7 @@ class NowPlayingWidget : GlanceAppWidget() {
                 return@Frame
             }
             val np = d.nowPlaying
-            val title = if (np == null || np.standby) context.getString(R.string.standby) else np.station ?: np.itemName ?: np.source
+            val title = if (np == null || np.standby) context.getString(R.string.standby) else io.github.mortendnk.touchhub.feature.speakers.playingText(context, np)
             Text(d.name, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp), modifier = GlanceModifier.clickable(actionStartActivity(android.content.Intent(context, MainActivity::class.java))))
             Text(title, style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp), maxLines = 1)
             np?.streamTitle?.let { Text(it, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp), maxLines = 1) }

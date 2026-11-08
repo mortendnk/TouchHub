@@ -9,6 +9,7 @@
 - A station played over UPnP (speaker without radio source) shows its name instead of the stream address.
 - App 0.12.0.
 - Fix: removing the tick of the speaker that plays TV, AUX or Bluetooth failed and had already taken the other speaker out of the zone. Everything is now checked before anything changes; an input stays on the speaker it reaches, which keeps sending to the others at volume 0 and gets its volume back when it is ticked again or the zone ends. App 0.12.1.
+- Fix: the media notification, the quick settings tile and the widget showed "PRODUCT" for the TV input; they now name sources like the app (TV, Bluetooth, DLNA, ...).
 
 ### App in the web UI's look, fixes
 - Fix: switching quiet hours off in the app failed with "invalid quiet hours" (the app left out fields equal to their defaults); the app now always sends them and the server keeps omitted fields.

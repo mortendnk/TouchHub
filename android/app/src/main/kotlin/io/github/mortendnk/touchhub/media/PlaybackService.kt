@@ -180,7 +180,7 @@ class SpeakerPlayer(looper: Looper, private val service: PlaybackService) : Simp
         if (d != null) {
             val title = when {
                 np == null || np.standby -> d.name
-                else -> np.station ?: np.itemName ?: np.track ?: np.source
+                else -> io.github.mortendnk.touchhub.feature.speakers.playingText(service, np)
             }
             val meta = MediaMetadata.Builder()
                 .setTitle(title)
