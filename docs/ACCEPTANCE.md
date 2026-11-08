@@ -11,7 +11,7 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 | Fake device: XML 8090, gabbo WS 8080, UPnP 8091, telnet 17000 (open/closed/unsupported), SSH, profiles ST10/20/30/300 | `internal/fakedevice` tests | ✅ |
 | `touchhub-cli discover` finds the real speakers | SSDP and subnet scan (mDNS finds nothing on this LAN) | ✅ |
 | `touchhub-cli device info 192.168.178.88` shows the ST20 correctly | incl. six resolved community presets | ✅ |
-| CI green on GitHub | server (race tests, lint) and web green; Android blocked by 504s on GitHub release downloads (Gradle), green locally | ⏳ Android |
+| CI green on GitHub | run for phase 9 (1dee1ac): server (race tests, lint), web and Android green | ✅ |
 
 ## Phase 2: Cloud emulation and migration
 | Check | How | Status |
