@@ -161,7 +161,7 @@ fun MusicScreen(vm: MusicViewModel = hiltViewModel()) {
                     Text(stringResource(R.string.music_play_folder), Modifier.padding(start = 6.dp))
                 }
             }
-            device?.let { Text(stringResource(R.string.music_plays_on, it.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            io.github.mortendnk.touchhub.player.SpeakerPicker()
         }
         val list = items
         if (list == null) {

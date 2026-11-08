@@ -128,12 +128,7 @@ fun RadioScreen(vm: RadioViewModel = hiltViewModel()) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(R.string.radio_target, target?.name ?: "–"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        io.github.mortendnk.touchhub.player.SpeakerPicker(Modifier.padding(top = 4.dp))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             listOf(R.string.favorites, R.string.search).forEachIndexed { i, label ->
                 SegmentedButton(selected = tab == i, onClick = { tab = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(label)) }

@@ -27,7 +27,7 @@ data class AppSettings(
     val directHosts: Set<String> = emptySet(),
     /** Cap for every volume the app sets in direct mode (the server has its own). */
     val maxVolume: Int = 100,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
 ) {
     val serverConfigured: Boolean get() = mode == Mode.SERVER && serverUrl.isNotBlank() && apiKey.isNotBlank()
 }
@@ -54,7 +54,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             favoriteDeviceId = p[K.favorite].orEmpty(),
             directHosts = p[K.hosts].orEmpty(),
             maxVolume = p[K.maxVolume] ?: 100,
-            dynamicColor = p[K.dynamic] ?: true,
+            dynamicColor = p[K.dynamic] ?: false,
         )
     }
 

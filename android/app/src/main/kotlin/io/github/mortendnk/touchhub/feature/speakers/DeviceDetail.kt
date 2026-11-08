@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Edit
@@ -76,7 +74,7 @@ fun DeviceDetail(d: Device, vm: SpeakersViewModel, modifier: Modifier = Modifier
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         NowPlayingCard(d, vm)
-        VolumeCard(d, vm)
+        SoundCard(d, vm)
         PresetsCard(d, vm, server)
         if (server) RecentsCard(d, vm)
         if (server && d.pro != null) SoundbarCard(d, vm)
@@ -130,7 +128,7 @@ private fun NowPlayingCard(d: Device, vm: SpeakersViewModel) {
             FilledIconButton(
                 onClick = { vm.togglePlay(d) },
                 enabled = d.online,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(),
             ) {
                 val playing = np?.isPlaying == true
@@ -158,32 +156,16 @@ private fun SourcesRow(d: Device, vm: SpeakersViewModel) {
     }
 }
 
+/** Volume lives in the mini player (like the web UI); this card keeps the bass. */
 @Composable
-private fun VolumeCard(d: Device, vm: SpeakersViewModel) {
-    val vol = d.volume ?: return
-    SectionCard(title = stringResource(R.string.volume)) {
+private fun SoundCard(d: Device, vm: SpeakersViewModel) {
+    val bass = d.bass ?: return
+    if (!bass.available || bass.max == bass.min) return
+    SectionCard(title = stringResource(R.string.sound)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.mute(d) }) {
-                Icon(
-                    if (vol.muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                    stringResource(if (vol.muted) R.string.unmute else R.string.mute),
-                )
-            }
-            SafeSlider(vol.level, { vm.volume(d, it) }, stringResource(R.string.volume), Modifier.weight(1f))
-            Text("${vol.level}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(40.dp).padding(start = 8.dp))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            FilledTonalIconButton(onClick = { vm.step(d, -2) }) { Icon(Icons.Outlined.Remove, stringResource(R.string.volume_down)) }
-            Spacer(Modifier.width(8.dp))
-            FilledTonalIconButton(onClick = { vm.step(d, 2) }) { Icon(Icons.Outlined.Add, stringResource(R.string.volume_up)) }
-        }
-        val bass = d.bass
-        if (bass != null && bass.available && bass.max != bass.min) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bass), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp))
-                SafeSlider(bass.level, { vm.bass(d, it) }, stringResource(R.string.bass), Modifier.weight(1f), min = bass.min, max = bass.max)
-                Text("${bass.level}", modifier = Modifier.width(40.dp).padding(start = 8.dp))
-            }
+            Text(stringResource(R.string.bass), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp))
+            SafeSlider(bass.level, { vm.bass(d, it) }, stringResource(R.string.bass), Modifier.weight(1f), min = bass.min, max = bass.max)
+            Text("${bass.level}", modifier = Modifier.width(40.dp).padding(start = 8.dp))
         }
     }
 }

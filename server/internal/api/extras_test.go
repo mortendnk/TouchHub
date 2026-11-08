@@ -371,3 +371,17 @@ func TestStartVolumeAndWebhooks(t *testing.T) {
 		t.Fatal("test webhook not received")
 	}
 }
+
+func TestQuietHoursPartialUpdate(t *testing.T) {
+	e := newEnv(t)
+
+	// The app sent only the changed field; the rest must stay.
+	var q struct {
+		QuietHours safety.QuietHours `json:"quiet_hours"`
+	}
+	e.must("PUT", "/system/quiet-hours", map[string]bool{"enabled": false}, &q)
+
+	if q.QuietHours.Enabled || q.QuietHours.Start != "22:00" || q.QuietHours.End != "07:00" || q.QuietHours.MaxVolume != 20 {
+		t.Fatalf("partial update = %+v", q.QuietHours)
+	}
+}

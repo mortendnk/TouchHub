@@ -320,6 +320,7 @@ const de = {
   webhookTest: "Test senden",
   webhookSent: "Test gesendet an",
   allEvents: "alle Ereignisse",
+  more: "Mehr",
 };
 
 type Dict = typeof de;
@@ -641,6 +642,7 @@ const en: Dict = {
   webhookTest: "Send test",
   webhookSent: "Test sent to",
   allEvents: "all events",
+  more: "More",
 };
 
 const dicts: Record<Lang, Dict> = { de, en };

@@ -40,7 +40,16 @@ export function NowPlaying({ device }: { device: Device }) {
   const btPairable = (device.profile.features ?? []).includes("bluetooth") && !sources.some((s) => s.source === "BLUETOOTH");
 
   return (
-    <Card>
+    <Card className="relative">
+      {/* Secondary actions in the corner, so the transport row never overflows on a phone. */}
+      <div className="absolute top-2 right-2 flex">
+        <IconButton label={t("handoff")} onClick={() => setMoving(true)} disabled={standby} className="bg-transparent!">
+          <ArrowRightLeft size={18} />
+        </IconButton>
+        <IconButton label={t("speakerSettings")} onClick={() => navigate(`/speaker/${device.device_id}`)} className="bg-transparent!">
+          <Settings size={18} />
+        </IconButton>
+      </div>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
         <div className="mx-auto sm:mx-0">
           <StationLogo src={standby ? undefined : art} name={standby ? device.name : title} size={160} />
@@ -51,7 +60,7 @@ export function NowPlaying({ device }: { device: Device }) {
           <p className="mt-1 min-h-6 truncate text-muted">{subtitle}</p>
           {!standby && np?.status === "BUFFERING_STATE" && <p className="mt-1 text-xs text-muted">{t("connecting")}</p>}
 
-          <div className="mt-4 flex items-center gap-2">
+          <div className="mt-4 flex items-center justify-center gap-3 sm:justify-start">
             <IconButton
               label={standby ? t("powerOn") : t("powerOff")}
               active={!standby}
@@ -65,20 +74,14 @@ export function NowPlaying({ device }: { device: Device }) {
             </IconButton>
             <button
               aria-label={playing ? t("pause") : t("play")}
-              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-110 disabled:opacity-40"
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-110 disabled:opacity-40"
               onClick={() => control(device, "/key", { key: "PLAY_PAUSE" })}
               disabled={standby}
             >
-              {playing ? <Pause size={24} /> : <Play size={24} className="translate-x-0.5" />}
+              {playing ? <Pause size={22} /> : <Play size={22} className="translate-x-0.5" />}
             </button>
             <IconButton label={t("next")} onClick={() => control(device, "/key", { key: "NEXT_TRACK" })} disabled={standby}>
               <SkipForward size={20} />
-            </IconButton>
-            <IconButton label={t("handoff")} onClick={() => setMoving(true)} disabled={standby} className="ml-auto bg-transparent!">
-              <ArrowRightLeft size={20} />
-            </IconButton>
-            <IconButton label={t("speakerSettings")} onClick={() => navigate(`/speaker/${device.device_id}`)} className="bg-transparent!">
-              <Settings size={20} />
             </IconButton>
           </div>
         </div>

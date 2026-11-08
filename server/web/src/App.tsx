@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, LogIn, LogOut, Moon, Sun, SunMoon } from "lucide-react";
+import { Download, LogIn, LogOut, Moon, MoreVertical, Sun, SunMoon } from "lucide-react";
 import { get, post, setUnauthorizedHandler, type AuthStatus, type Device } from "./api";
 import { connect, disconnect, putDevice, useLive } from "./live";
 import { setLang, useT, type Key } from "./i18n";
@@ -61,6 +61,7 @@ export function App() {
   const [theme, nextTheme] = useTheme();
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   const live = useLive();
   const install = useInstall();
 
@@ -103,6 +104,31 @@ export function App() {
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : SunMoon;
   const themeName = theme === "light" ? t("themeLight") : theme === "dark" ? t("themeDark") : t("themeAuto");
 
+  const extras = (
+    <>
+      <button
+        onClick={() => setLang(lang === "de" ? "en" : "de")}
+        className="h-11 min-w-11 rounded-full px-1.5 text-sm font-semibold text-muted hover:bg-surface2"
+        aria-label={t("language")}
+        title={t("language")}
+      >
+        {lang === "de" ? "EN" : "DE"}
+      </button>
+      <IconButton label={`${t("theme")}: ${themeName}`} onClick={nextTheme} className="bg-transparent!">
+        <ThemeIcon size={18} />
+      </IconButton>
+      {admin ? (
+        <IconButton label={t("logout")} onClick={logout} className="bg-transparent!">
+          <LogOut size={18} />
+        </IconButton>
+      ) : (
+        <IconButton label={t("adminLogin")} onClick={() => setLoginOpen(true)} className="bg-transparent!">
+          <LogIn size={18} />
+        </IconButton>
+      )}
+    </>
+  );
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-40 sm:px-6 sm:pb-28">
       <header className="sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-2 bg-bg/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:gap-3 sm:px-6">
@@ -114,7 +140,7 @@ export function App() {
           }}
           className="flex items-center gap-2.5"
         >
-          <Logo size={34} />
+          <Logo size={30} />
           <span className="hidden text-lg font-semibold tracking-tight lg:inline">{t("appName")}</span>
         </a>
 
@@ -130,7 +156,7 @@ export function App() {
                   navigate(`/${n.id}`);
                 }}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-9 shrink-0 items-center rounded-full px-3 font-medium sm:px-4 ${active ? "bg-surface shadow-sm" : "text-muted"}`}
+                className={`flex min-h-9 shrink-0 items-center rounded-full px-2.5 font-medium sm:px-4 ${active ? "bg-surface shadow-sm" : "text-muted"}`}
               >
                 {t(n.label)}
               </a>
@@ -149,26 +175,17 @@ export function App() {
               <Download size={18} />
             </IconButton>
           )}
-          <button
-            onClick={() => setLang(lang === "de" ? "en" : "de")}
-            className="h-11 min-w-9 rounded-full px-1.5 text-sm font-semibold text-muted hover:bg-surface2 sm:min-w-11"
-            aria-label={t("language")}
-            title={t("language")}
-          >
-            {lang === "de" ? "EN" : "DE"}
-          </button>
-          <IconButton label={`${t("theme")}: ${themeName}`} onClick={nextTheme} className="w-9! bg-transparent! sm:w-11!">
-            <ThemeIcon size={18} />
-          </IconButton>
-          {admin ? (
-            <IconButton label={t("logout")} onClick={logout} className="w-9! bg-transparent! sm:w-11!">
-              <LogOut size={18} />
+          <div className="hidden items-center sm:flex sm:gap-1.5">{extras}</div>
+          <div className="relative sm:hidden">
+            <IconButton label={t("more")} onClick={() => setMenu((m) => !m)} className="w-9! bg-transparent!">
+              <MoreVertical size={18} />
             </IconButton>
-          ) : (
-            <IconButton label={t("adminLogin")} onClick={() => setLoginOpen(true)} className="w-9! bg-transparent! sm:w-11!">
-              <LogIn size={18} />
-            </IconButton>
-          )}
+            {menu && (
+              <div className="absolute top-12 right-0 z-50 flex items-center gap-1 rounded-card border border-line bg-surface p-1 shadow-lg" onClick={() => setMenu(false)}>
+                {extras}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

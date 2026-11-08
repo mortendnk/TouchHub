@@ -17,7 +17,6 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/media"
-	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
@@ -624,13 +623,14 @@ func (s *Server) getQuietHours(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putQuietHours(w http.ResponseWriter, r *http.Request) {
-	var q safety.QuietHours
-	if !decodeBody(w, r, &q) {
+	if s.Safety == nil {
+		writeError(w, http.StatusServiceUnavailable, errors.New("volume safety is not configured"))
 		return
 	}
 
-	if s.Safety == nil {
-		writeError(w, http.StatusServiceUnavailable, errors.New("volume safety is not configured"))
+	// Fields left out keep their value (clients may omit defaults).
+	q := s.Safety.QuietHours(r.Context())
+	if !decodeBody(w, r, &q) {
 		return
 	}
 

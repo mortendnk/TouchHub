@@ -36,6 +36,7 @@
     <string name="chime">Gong abspielen</string>
     <string name="chime_all">Gong auf allen Lautsprechern</string>
     <string name="choose_file">Datei wählen</string>
+    <string name="choose_speaker">Lautsprecher wählen</string>
     <string name="clock_24h">24-Stunden-Format</string>
     <string name="clock_display">Uhr im Display</string>
     <string name="clock_sync">Uhrzeit stellen</string>
@@ -94,7 +95,6 @@
     <string name="music_folder">TouchHub-Ordner</string>
     <string name="music_needs_server">Die Musikbibliothek braucht den TouchHub-Server.</string>
     <string name="music_play_folder">Ordner abspielen</string>
-    <string name="music_plays_on">Spielt auf %1$s</string>
     <string name="music_queue">Warteschlange</string>
     <string name="music_queue_stop">Warteschlange beenden</string>
     <string name="music_search">Medienserver suchen</string>
@@ -103,8 +103,8 @@
     <string name="nav_manage">Verwalten</string>
     <string name="nav_music">Musik</string>
     <string name="nav_radio">Radio</string>
-    <string name="nav_scenes">Szenen</string>
-    <string name="nav_speakers">Lautsprecher</string>
+    <string name="nav_scenes">Räume</string>
+    <string name="nav_speakers">Hören</string>
     <string name="needs_server">Dafür braucht es den TouchHub-Server.</string>
     <string name="needs_server_presets">Sender auf Presets legen geht mit dem TouchHub-Server.</string>
     <string name="needs_server_radio">Radio-Suche und Favoriten brauchen den TouchHub-Server. Presets lassen sich unter Lautsprecher abspielen.</string>
@@ -152,7 +152,6 @@
     <string name="quiet_hours_hint">In diesem Zeitraum stellt TouchHub keine Lautstärke über das Maximum ein.</string>
     <string name="quiet_max">Höchste Lautstärke</string>
     <string name="quiet_to">Bis</string>
-    <string name="radio_target">Spielt auf: %1$s</string>
     <string name="rear">Rear</string>
     <string name="recents">Zuletzt gehört</string>
     <string name="recents_gone">nur mit Bose-Cloud</string>
@@ -185,6 +184,7 @@
     <string name="shuffle">Zufällig</string>
     <string name="sleep_timer">Sleep-Timer</string>
     <string name="sleep_until">%1$s geht aus um %2$s</string>
+    <string name="sound">Klang</string>
     <string name="soundbar">Soundbar</string>
     <string name="source_tv">TV</string>
     <string name="speaker_settings">Lautsprecher-Einstellungen</string>

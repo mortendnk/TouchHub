@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material3.NavigationBarItem
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mortendnk.touchhub.data.CacheDatabase
 import io.github.mortendnk.touchhub.data.NsdBrowser
@@ -124,7 +126,7 @@ class UiTest {
             }
         }
         // Now playing and preset 1.
-        compose.onAllNodesWithText("Radio BOB!").assertCountEquals(2)
+        compose.onAllNodesWithText("Radio BOB!").assertCountEquals(2) // now playing and preset 1
         compose.onNodeWithText("AC/DC - Thunderstruck").assertExists()
         compose.onNodeWithText("Sunshine Live").assertExists()
         compose.onNodeWithText("Leer").assertExists() // preset 5
@@ -143,5 +145,34 @@ class UiTest {
         val selection = Selection(repo, SettingsRepository(ctx), scope)
         assertEquals("F45EAB000020", selection.find("esszimmer")?.deviceId)
         assertEquals("04A316000300", selection.find("Wohn")?.deviceId)
+    }
+
+    @Test fun miniPlayerDark() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val (_, repo) = viewModel()
+        repo.showForTest(listOf(st300))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val player = io.github.mortendnk.touchhub.player.PlayerViewModel(repo, Selection(repo, SettingsRepository(ctx), scope), Messages(scope))
+        compose.setContent {
+            TouchHubTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        io.github.mortendnk.touchhub.player.MiniPlayer(player)
+                        androidx.compose.material3.NavigationBar {
+                            listOf("Hören", "Radio", "Musik", "Räume", "Verwalten").forEachIndexed { i, label ->
+                                NavigationBarItem(
+                                    selected = i == 0, onClick = {},
+                                    icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Speaker, null) },
+                                    label = { androidx.compose.material3.Text(label, maxLines = 1) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Radio BOB!").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/mini_player_dark.png")
     }
 }

@@ -103,15 +103,18 @@ fun AppRoot(settings: AppSettings, openTab: String?, onTabOpened: () -> Unit, vm
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (!wide) {
+                Column {
+                if (route != "settings" && route != "migration" && route != "wifi") io.github.mortendnk.touchhub.player.MiniPlayer()
                 NavigationBar {
                     tabs.forEach { t ->
                         NavigationBarItem(
                             selected = route == t.route,
                             onClick = { go(t.route) },
                             icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(stringResource(t.label)) },
+                            label = { Text(stringResource(t.label), maxLines = 1) },
                         )
                     }
+                }
                 }
             }
         },

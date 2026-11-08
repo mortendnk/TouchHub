@@ -35,6 +35,7 @@
     <string name="chime">Play chime</string>
     <string name="chime_all">Chime on all speakers</string>
     <string name="choose_file">Choose file</string>
+    <string name="choose_speaker">Choose speaker</string>
     <string name="clock_24h">24-hour format</string>
     <string name="clock_display">Display clock</string>
     <string name="clock_sync">Set time</string>
@@ -93,7 +94,6 @@
     <string name="music_folder">TouchHub folder</string>
     <string name="music_needs_server">The music library needs the TouchHub server.</string>
     <string name="music_play_folder">Play folder</string>
-    <string name="music_plays_on">Plays on %1$s</string>
     <string name="music_queue">Queue</string>
     <string name="music_queue_stop">End queue</string>
     <string name="music_search">Search media servers</string>
@@ -102,8 +102,8 @@
     <string name="nav_manage">Manage</string>
     <string name="nav_music">Music</string>
     <string name="nav_radio">Radio</string>
-    <string name="nav_scenes">Scenes</string>
-    <string name="nav_speakers">Speakers</string>
+    <string name="nav_scenes">Rooms</string>
+    <string name="nav_speakers">Listen</string>
     <string name="needs_server">This needs the TouchHub server.</string>
     <string name="needs_server_presets">Putting stations on presets needs the TouchHub server.</string>
     <string name="needs_server_radio">Radio search and favorites need the TouchHub server. Presets play from the speaker screen.</string>
@@ -151,7 +151,6 @@
     <string name="quiet_hours_hint">During this time TouchHub never sets a volume above the maximum.</string>
     <string name="quiet_max">Maximum volume</string>
     <string name="quiet_to">Until</string>
-    <string name="radio_target">Plays on: %1$s</string>
     <string name="rear">Rear</string>
     <string name="recents">Recently played</string>
     <string name="recents_gone">Bose cloud only</string>
@@ -184,6 +183,7 @@
     <string name="shuffle">Shuffle</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_until">%1$s switches off at %2$s</string>
+    <string name="sound">Sound</string>
     <string name="soundbar">Soundbar</string>
     <string name="source_tv">TV</string>
     <string name="speaker_settings">Speaker settings</string>

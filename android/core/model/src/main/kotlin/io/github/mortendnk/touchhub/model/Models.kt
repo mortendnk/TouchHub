@@ -307,13 +307,15 @@ data class RecentItem(
     val playable: Boolean = false,
 )
 
+/** Every field is always sent: the server must never see a missing time. */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class QuietHours(
-    val enabled: Boolean = true,
-    val start: String = "22:00",
-    val end: String = "07:00",
-    @SerialName("max_volume") val maxVolume: Int = 20,
-    val enforce: Boolean = false,
+    @kotlinx.serialization.EncodeDefault val enabled: Boolean = true,
+    @kotlinx.serialization.EncodeDefault val start: String = "22:00",
+    @kotlinx.serialization.EncodeDefault val end: String = "07:00",
+    @kotlinx.serialization.EncodeDefault @SerialName("max_volume") val maxVolume: Int = 20,
+    @kotlinx.serialization.EncodeDefault val enforce: Boolean = false,
 )
 
 @Serializable

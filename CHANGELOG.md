@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### App in the web UI's look, fixes
+- Fix: switching quiet hours off in the app failed with "invalid quiet hours" (the app left out fields equal to their defaults); the app now always sends them and the server keeps omitted fields.
+- App 0.11.0: TouchHub colors by default (wallpaper colors stay optional), mini player with speaker choice, transport and drag-only volume above the navigation like the web player bar, speaker choice in Radio and Musik, short tab labels (Hören, Radio, Musik, Räume, Verwalten), bass card instead of a second volume card.
+- Web: play button in proportion, gear and handoff in the card corner so nothing leaves the screen on a phone; language, theme and login behind a menu on small screens.
+
 ### Phase 10: household access, reorganized UI, more functions
 - Household access: on the home network everybody can listen and operate without login; configuration stays with the admin. Guest networks and requests through a reverse proxy need the login. Configurable under Verwalten > Zugang.
 - Web UI reorganized: Hören, Musik, Räume, Verwalten (tabs), speaker settings on their own page behind the gear icon, player bar with volume on every page (also in Musik).
