@@ -2,8 +2,10 @@ package automation
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,4 +157,50 @@ func TestBackupAndRestore(t *testing.T) {
 	if v, err := st2.GetSetting(context.Background(), "marker"); err != nil || v != "before" {
 		t.Fatalf("restored setting = %q, %v", v, err)
 	}
+}
+
+func TestGentleAlarm(t *testing.T) {
+	st, mgr, dev, _ := setup(t)
+	runner := &Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond}
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+
+	var now atomic.Pointer[time.Time]
+
+	set := func(t time.Time) { now.Store(&t) }
+	set(time.Date(2026, 11, 9, 7, 0, 30, 0, berlin))
+
+	sched := &Scheduler{Store: st, Runner: runner, Location: berlin, Now: func() time.Time { return *now.Load() }, RampStep: 20 * time.Millisecond, Log: slog.Default()}
+
+	vol := 20
+	if _, err := st.SaveTimer(context.Background(), store.Timer{Kind: "alarm", DeviceID: "AAAAAAAAAAA1", Time: "07:00", Preset: 1, Volume: &vol, Fade: 1, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	dev.Update(func(s *fakedevice.State) {
+		s.Presets[0] = &fakedevice.Preset{ID: 1, Content: fakedevice.ContentItem{Source: "AUX", SourceAccount: "AUX", ItemName: "Morning"}}
+	})
+
+	sched.Tick(context.Background())
+
+	if v := dev.Snapshot().Volume; v != fadeFloor {
+		t.Fatalf("gentle alarm starts at %d, want %d", v, fadeFloor)
+	}
+
+	wait := func(want int) {
+		t.Helper()
+
+		for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if dev.Snapshot().Volume == want {
+				return
+			}
+		}
+
+		t.Fatalf("volume = %d, want %d", dev.Snapshot().Volume, want)
+	}
+
+	set(now.Load().Add(30 * time.Second))
+	wait(12) // halfway between 4 and 20
+
+	set(now.Load().Add(time.Minute))
+	wait(20)
 }

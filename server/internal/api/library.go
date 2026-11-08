@@ -173,6 +173,10 @@ func (s *Server) queueAction(w http.ResponseWriter, r *http.Request) {
 			return s.Player.Skip(ctx, id, 1)
 		case "prev":
 			return s.Player.Skip(ctx, id, -1)
+		case "shuffle_on", "shuffle_off":
+			return s.Player.SetShuffle(id, req.Action == "shuffle_on")
+		case "repeat_off", "repeat_all", "repeat_one":
+			return s.Player.SetRepeat(id, strings.TrimPrefix(req.Action, "repeat_"))
 		case "stop":
 			s.Player.Stop(id)
 
@@ -184,7 +188,7 @@ func (s *Server) queueAction(w http.ResponseWriter, r *http.Request) {
 			return devices.StopUPnP(ctx, ep, s.timeout())
 		}
 
-		return fmt.Errorf("%w: action must be next, prev or stop", errBadRequest)
+		return fmt.Errorf("%w: action must be next, prev, stop, shuffle_on/off or repeat_off/all/one", errBadRequest)
 	})
 }
 
@@ -199,6 +203,10 @@ func (s *Server) queueKey(ctx context.Context, id, key string) (bool, error) {
 		return true, s.Player.Skip(ctx, id, 1)
 	case "PREV_TRACK":
 		return true, s.Player.Skip(ctx, id, -1)
+	case "SHUFFLE_ON", "SHUFFLE_OFF":
+		return true, s.Player.SetShuffle(id, key == "SHUFFLE_ON")
+	case "REPEAT_OFF", "REPEAT_ALL", "REPEAT_ONE":
+		return true, s.Player.SetRepeat(id, strings.ToLower(strings.TrimPrefix(key, "REPEAT_")))
 	}
 
 	return false, nil

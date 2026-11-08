@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Bluetooth, BluetoothSearching, Clock, History, Info, Speaker as SpeakerIcon, Trash2, Wifi } from "lucide-react";
-import { get, hasFeature, patch, post, type Device, type RecentItem, type Settings } from "../api";
-import { putDevice, sortedDevices, useLive } from "../live";
+import { Bluetooth, BluetoothSearching, Clock, History, Info, Speaker as SpeakerIcon, Trash2, Wifi } from "lucide-react";
+import { get, hasFeature, patch, type Device, type RecentItem, type Settings } from "../api";
+import { sortedDevices, useLive } from "../live";
+import { useIsAdmin } from "../session";
 import { useT } from "../i18n";
-import { Badge, Button, Card, Dialog, Empty, Field, IconButton, inputClass, run, toast } from "../ui";
+import { Badge, Button, Card, Dialog, Empty, Field, inputClass, run, toast } from "../ui";
 import { control, sourceLabel } from "./NowPlaying";
 
 // Settings are read when the card opens and after every change; the live
@@ -28,6 +29,7 @@ export function BluetoothCard({ device }: { device: Device }) {
 
 function BluetoothInner({ device }: { device: Device }) {
   const { t } = useT();
+  const admin = useIsAdmin();
   const { s, load } = useSettings(device);
   const [confirm, setConfirm] = useState(false);
 
@@ -56,10 +58,12 @@ function BluetoothInner({ device }: { device: Device }) {
             {t("btSelect")}
           </Button>
         )}
-        <Button variant="ghost" onClick={() => setConfirm(true)} disabled={!device.online}>
-          <Trash2 size={18} />
-          {t("btClear")}
-        </Button>
+        {admin && (
+          <Button variant="ghost" onClick={() => setConfirm(true)} disabled={!device.online}>
+            <Trash2 size={18} />
+            {t("btClear")}
+          </Button>
+        )}
       </div>
       {bt?.mac && <p className="mt-3 text-xs text-muted">MAC {bt.mac}</p>}
       <Dialog open={confirm} title={t("btClear")} onClose={() => setConfirm(false)}>
@@ -143,8 +147,6 @@ export function SpeakerSettings({ device }: { device: Device }) {
     }
   };
 
-  const chime = () => run(() => post<Device>(`/devices/${device.device_id}/notify`, {})).then((d) => d && putDevice(d));
-  const chimeAll = () => run(() => post("/announce", {})).then((r) => r && toast(t("announceAllDone")));
 
   return (
     <Card title={t("speakerSettings")}>
@@ -197,6 +199,20 @@ export function SpeakerSettings({ device }: { device: Device }) {
             </label>
           )}
 
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block font-medium">{t("startVolume")}</span>
+              <span className="block text-xs text-muted">{t("startVolumeHint")}</span>
+            </span>
+            <select className={`${inputClass} w-24`} value={s.start_volume ?? 0} onChange={(e) => change({ start_volume: Number(e.target.value) })}>
+              {[0, 5, 10, 15, 20, 25, 30, 40].map((v) => (
+                <option key={v} value={v}>
+                  {v === 0 ? t("off") : v}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {s.aux_name !== undefined && (
             <form
               className="flex items-end gap-2"
@@ -214,18 +230,6 @@ export function SpeakerSettings({ device }: { device: Device }) {
                 {t("save")}
               </Button>
             </form>
-          )}
-
-          {hasFeature(device, "tts") && (
-            <div className="flex items-center gap-3">
-              <IconButton label={t("announce")} onClick={chime} disabled={!device.online}>
-                <Bell size={18} />
-              </IconButton>
-              <IconButton label={t("announceAll")} onClick={chimeAll}>
-                <BellRing size={18} />
-              </IconButton>
-              <span className="text-xs text-muted">{t("announceHint")}</span>
-            </div>
           )}
 
           <details className="rounded-tile bg-bg p-3">

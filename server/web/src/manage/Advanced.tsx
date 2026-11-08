@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { HardDriveDownload, RotateCcw, ShieldAlert, Wifi } from "lucide-react";
+import { HardDriveDownload } from "lucide-react";
 import { del, get, post, type Device } from "../api";
 import { sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
@@ -8,47 +8,7 @@ import { Badge, Button, Card, Dialog, Empty, Field, inputClass, run, toast } fro
 // Functions that change a speaker for good: each asks for a confirmation the
 // server checks again.
 
-export function DeviceTools() {
-  const { t } = useT();
-  const live = useLive();
-  const devices = sortedDevices(live);
-  const [id, setId] = useState("");
-  const [dialog, setDialog] = useState<"wifi" | "reset" | null>(null);
-  const d = live.devices[id] ?? devices[0];
-
-  if (!d) return null;
-
-  return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <ShieldAlert size={18} /> {t("deviceTools")}
-        </span>
-      }
-    >
-      <p className="mb-3 text-sm text-muted">{t("deviceToolsHint")}</p>
-      <select className={`${inputClass} mb-3`} value={d.device_id} onChange={(e) => setId(e.target.value)} aria-label={t("devices")}>
-        {devices.map((x) => (
-          <option key={x.device_id} value={x.device_id}>
-            {x.name}
-          </option>
-        ))}
-      </select>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setDialog("wifi")} disabled={!d.online}>
-          <Wifi size={18} /> {t("wifiChange")}
-        </Button>
-        <Button variant="danger" onClick={() => setDialog("reset")} disabled={!d.online}>
-          <RotateCcw size={18} /> {t("factoryReset")}
-        </Button>
-      </div>
-      <WiFiDialog device={d} open={dialog === "wifi"} onClose={() => setDialog(null)} />
-      <ResetDialog device={d} open={dialog === "reset"} onClose={() => setDialog(null)} />
-    </Card>
-  );
-}
-
-function WiFiDialog({ device, open, onClose }: { device: Device; open: boolean; onClose: () => void }) {
+export function WiFiDialog({ device, open, onClose }: { device: Device; open: boolean; onClose: () => void }) {
   const { t } = useT();
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
@@ -88,7 +48,7 @@ function WiFiDialog({ device, open, onClose }: { device: Device; open: boolean; 
   );
 }
 
-function ResetDialog({ device, open, onClose }: { device: Device; open: boolean; onClose: () => void }) {
+export function ResetDialog({ device, open, onClose }: { device: Device; open: boolean; onClose: () => void }) {
   const { t } = useT();
   const [typed, setTyped] = useState("");
 

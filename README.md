@@ -9,6 +9,8 @@ web UI (installable as an app) and an Android app.
 - **Radio**: radio-browser.info search, favorites, a stream proxy for http/https/HLS, song titles from the stream.
 - **Control**: presets, sources, volume with safety limits and night quiet hours, persistent multiroom groups, play everywhere, scenes (TV mode), alarms, sleep timer, ST300 soundbar settings.
 - **Speaker settings**: Bluetooth pairing, display clock (kept in time), auto-off, AUX name, recently played (TuneIn included), announcements, copy presets, stereo pair, Wi-Fi change, factory reset.
+- **Household access**: on the home network everyone can listen and operate without an account; settings stay with the admin, guests on a guest network need a login.
+- **Automation**: gentle alarms, fading sleep timers, start volume per speaker, outgoing webhooks for Home Assistant and co.
 - **Music library**: a music folder on the server (upload in the browser) and the DLNA servers of your network, played as queue.
 - **API**: REST + WebSocket under `/api/v1`, OpenAPI 3.1, every action also in `touchhub-cli`.
 

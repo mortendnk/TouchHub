@@ -3,11 +3,13 @@ import { Link2, Plus, Radio as Broadcast, Trash2, Unlink } from "lucide-react";
 import { del, get, post, type Device, type Group } from "../api";
 import { sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
+import { useIsAdmin } from "../session";
 import { Badge, Button, Card, Dialog, Empty, Field, IconButton, Slider, inputClass, run, toast } from "../ui";
 import { control } from "./NowPlaying";
 
 export function Groups({ device }: { device?: Device }) {
   const { t } = useT();
+  const admin = useIsAdmin();
   const live = useLive();
   const devices = sortedDevices(live);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -49,9 +51,11 @@ export function Groups({ device }: { device?: Device }) {
                 <Broadcast size={18} />
               </IconButton>
             )}
-            <IconButton label={t("groupNew")} onClick={() => setEditing(true)}>
-              <Plus size={18} />
-            </IconButton>
+            {admin && (
+              <IconButton label={t("groupNew")} onClick={() => setEditing(true)}>
+                <Plus size={18} />
+              </IconButton>
+            )}
           </>
         )
       }
@@ -83,6 +87,7 @@ export function Groups({ device }: { device?: Device }) {
                   </div>
                 </div>
               )}
+              {g.formed && <MemberVolumes ids={[g.master_id, ...g.members]} />}
               <div className="mt-2 flex flex-wrap gap-2">
                 {g.formed ? (
                   <Button onClick={() => act(g, "dissolve")}>
@@ -93,14 +98,17 @@ export function Groups({ device }: { device?: Device }) {
                     <Link2 size={16} /> {t("groupApply")}
                   </Button>
                 )}
-                <Button variant="ghost" onClick={() => remove(g)} aria-label={t("groupDelete")}>
-                  <Trash2 size={16} />
-                </Button>
+                {admin && (
+                  <Button variant="ghost" onClick={() => remove(g)} aria-label={t("groupDelete")}>
+                    <Trash2 size={16} />
+                  </Button>
+                )}
               </div>
             </li>
           ))}
         </ul>
       )}
+      <AdhocZones groupMasters={groups.filter((g) => g.formed).map((g) => g.master_id)} />
       <GroupDialog open={editing} onClose={() => setEditing(false)} onSaved={load} />
     </Card>
   );
@@ -177,5 +185,59 @@ function GroupDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =>
         </div>
       </form>
     </Dialog>
+  );
+}
+
+// One slider per speaker of a zone (the Bose app had this too).
+function MemberVolumes({ ids }: { ids: string[] }) {
+  const { t } = useT();
+  const live = useLive();
+
+  return (
+    <details className="mt-2">
+      <summary className="cursor-pointer text-sm text-muted">{t("memberVolumes")}</summary>
+      <div className="mt-1 flex flex-col gap-1">
+        {ids.map((id) => {
+          const d = live.devices[id];
+          if (!d) return null;
+          return (
+            <div key={id} className="flex items-center gap-3">
+              <span className="w-28 truncate text-sm">{d.name}</span>
+              <div className="flex-1">
+                <Slider label={`${t("volume")} ${d.name}`} value={d.volume?.level ?? 0} onCommit={(level) => control(d, "/volume", { level })} disabled={!d.volume} />
+              </div>
+              <span className="num w-7 text-right text-sm">{d.volume?.level ?? "–"}</span>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+// Zones that are not a stored group, e.g. after "play everywhere".
+function AdhocZones({ groupMasters }: { groupMasters: string[] }) {
+  const { t } = useT();
+  const live = useLive();
+  const masters = Object.values(live.devices).filter((d) => d.zone?.role === "master" && !groupMasters.includes(d.device_id));
+
+  if (masters.length === 0) return null;
+
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      {masters.map((m) => {
+        const ids = [m.device_id, ...(m.zone?.members ?? []).map((x) => x.device_id).filter((id) => id !== m.device_id)];
+        return (
+          <div key={m.device_id} className="rounded-tile border border-accent bg-accent-soft p-3">
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 truncate text-sm font-medium">
+                {t("activeZone")}: {ids.map((id) => live.devices[id]?.name ?? id).join(" + ")}
+              </p>
+            </div>
+            <MemberVolumes ids={ids} />
+          </div>
+        );
+      })}
+    </div>
   );
 }

@@ -71,6 +71,7 @@
     <string name="group_members">Weitere Lautsprecher</string>
     <string name="group_volume">Gruppenlautstärke</string>
     <string name="groups">Gruppen</string>
+    <string name="handoff">Auf anderen Lautsprecher übertragen</string>
     <string name="health_devices">%1$d von %2$d Lautsprechern online</string>
     <string name="internet_radio">Internetradio</string>
     <string name="ip_address">IP-Adresse</string>
@@ -157,6 +158,7 @@
     <string name="recents_gone">nur mit Bose-Cloud</string>
     <string name="remove_favorite">Nicht mehr merken</string>
     <string name="rename">Umbenennen</string>
+    <string name="repeat">Wiederholen</string>
     <string name="reset_app">Verbindung trennen und neu einrichten</string>
     <string name="result">Ergebnis: %1$s</string>
     <string name="run">Starten</string>
@@ -180,6 +182,7 @@
     <string name="share_title">Auf welchem Lautsprecher?</string>
     <string name="shortcut_preset1">Preset 1</string>
     <string name="shortcut_tv_mode">TV-Modus</string>
+    <string name="shuffle">Zufällig</string>
     <string name="sleep_timer">Sleep-Timer</string>
     <string name="sleep_until">%1$s geht aus um %2$s</string>
     <string name="soundbar">Soundbar</string>
@@ -187,6 +190,8 @@
     <string name="speaker_settings">Lautsprecher-Einstellungen</string>
     <string name="speaker_time">Uhrzeit am Lautsprecher: %1$s</string>
     <string name="standby">Standby</string>
+    <string name="start_volume">Einschaltlautstärke</string>
+    <string name="start_volume_hint">beim Einschalten am Gerät</string>
     <string name="sun">So</string>
     <string name="thu">Do</string>
     <string name="tile_label" translatable="false">TouchHub</string>

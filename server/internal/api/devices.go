@@ -107,6 +107,7 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request, fn func(ctx con
 		return
 	}
 
+	s.Devices.Touch(id)
 	s.logger().Info("control", "device", id, "name", st.Name, "action", strings.TrimPrefix(r.URL.Path, "/api/v1/devices/"+id),
 		"remote", clientAddr(r), "agent", r.UserAgent())
 

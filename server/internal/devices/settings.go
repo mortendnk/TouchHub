@@ -12,12 +12,15 @@ import (
 // Settings are the per-speaker options of the former Bose app's speaker
 // settings screen. Fields the device does not offer stay nil.
 type Settings struct {
-	Clock      *ClockSettings     `json:"clock,omitempty"`
-	AutoOff    *bool              `json:"auto_off,omitempty"` // standby after inactivity
-	AuxName    *string            `json:"aux_name,omitempty"`
-	Bluetooth  *BluetoothSettings `json:"bluetooth,omitempty"`
-	Network    *NetworkSettings   `json:"network,omitempty"`
-	Components []Component        `json:"components"`
+	Clock     *ClockSettings     `json:"clock,omitempty"`
+	AutoOff   *bool              `json:"auto_off,omitempty"` // standby after inactivity
+	AuxName   *string            `json:"aux_name,omitempty"`
+	Bluetooth *BluetoothSettings `json:"bluetooth,omitempty"`
+	Network   *NetworkSettings   `json:"network,omitempty"`
+	// StartVolume is applied when the speaker is switched on outside
+	// TouchHub (0 = off). Kept by TouchHub, not on the speaker.
+	StartVolume int         `json:"start_volume"`
+	Components  []Component `json:"components"`
 }
 
 // ClockSettings is the display clock of ST20/ST30 class speakers.

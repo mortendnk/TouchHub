@@ -5,6 +5,8 @@ The authoritative description is the OpenAPI 3.1 document
 `http://<server>:8000/api/v1/openapi.yaml`; load it into any OpenAPI viewer (Swagger UI, Redoc).
 
 ## Authentication
+
+On the home network (the server's own subnets, see D43) the web UI and the API can be used without login for listening and operating; configuration answers 403 until the admin logs in. Requests through a reverse proxy always need a login.
 Send one of:
 - `X-API-Key: <key>`
 - `Authorization: Bearer <key>`
@@ -44,6 +46,9 @@ under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli
 | Stereo pair (ST10) | `GET/POST/DELETE /devices/{id}/stereo` | `stereo` |
 | Wi-Fi, reset | `POST /devices/{id}/wifi`, `POST /devices/{id}/factory-reset` | `wifi`, `factory-reset` |
 | Firmware | `GET /firmware`, `POST /firmware/approve`, `DELETE /firmware/{id}` | `firmware approve/revoke` (on the server) |
+| Move playback | `POST /devices/{id}/handoff` | `handoff` |
+| Webhooks (outgoing) | `GET/PUT /system/webhooks`, `POST /system/webhooks/test` | |
+| Access without login | `GET/PUT /system/access` | |
 | Scenes | `GET/POST /scenes`, `POST /scenes/tv-mode`, `PUT/DELETE /scenes/{id}`, `POST /scenes/{id}/run` (webhook) | `scene list/run/tv-mode/delete` |
 | Groups | `GET/POST /groups`, `PUT/DELETE /groups/{id}`, `POST /groups/{id}/{apply,dissolve,volume}` | `group ...` |
 | Migration | `POST /migration/{scan,start,verify,revert,presets}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |

@@ -73,6 +73,16 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 | Stereo pair, Wi-Fi, factory reset, firmware approval | API tests against fake ST10/ST20; never run on the real speakers | ✅ (fake only, on purpose) |
 | App tab "Musik" | build, lint, unit tests, installed on the owner's phone | ✅ |
 
+## Phase 10: household access, reorganized UI, more functions
+| Check | How | Status |
+|---|---|---|
+| Household access: operate without login, configuration 403, proxy and guest network need login | API test (`TestHouseholdAccess`) | ✅ |
+| Reorganized web UI, player bar with volume on every page | in the browser with simulated speakers | ✅ |
+| Shuffle, repeat, move playback (incl. radio to a speaker without radio source) | API tests | ✅ |
+| Gentle alarm fade-in | scheduler test (4 → 12 → 20 within a minute) | ✅ |
+| Start volume, webhooks | API and unit tests | ✅ |
+| Android 0.10.0 | lint, unit tests, release build | ✅ |
+
 ## Phase 7: SoundTouch 30 Series I
 | Check | How | Status |
 |---|---|---|

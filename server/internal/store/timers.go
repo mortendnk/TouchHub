@@ -18,6 +18,9 @@ type Timer struct {
 	Preset    int        `json:"preset,omitempty"`
 	StationID string     `json:"station_id,omitempty"`
 	Volume    *int       `json:"volume,omitempty"`
+	// Fade in minutes: an alarm starts quiet and rises to Volume, a sleep
+	// timer turns the volume down during the last minutes.
+	Fade      int        `json:"fade,omitempty"`
 	Enabled   bool       `json:"enabled"`
 	LastFired *time.Time `json:"last_fired,omitempty"`
 }
@@ -29,8 +32,8 @@ func (s *Store) SaveTimer(ctx context.Context, t Timer) (int64, error) {
 		return 0, err
 	}
 
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO timers(kind, device_id, at, time, days, preset, station_id, volume, enabled)
-		VALUES(?,?,?,?,?,?,?,?,?)`, t.Kind, t.DeviceID, t.At, t.Time, string(days), t.Preset, t.StationID, t.Volume, t.Enabled)
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO timers(kind, device_id, at, time, days, preset, station_id, volume, fade, enabled)
+		VALUES(?,?,?,?,?,?,?,?,?,?)`, t.Kind, t.DeviceID, t.At, t.Time, string(days), t.Preset, t.StationID, t.Volume, t.Fade, t.Enabled)
 	if err != nil {
 		return 0, err
 	}
@@ -40,7 +43,7 @@ func (s *Store) SaveTimer(ctx context.Context, t Timer) (int64, error) {
 
 // ListTimers returns all timers.
 func (s *Store) ListTimers(ctx context.Context) ([]Timer, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, kind, device_id, at, time, days, preset, station_id, volume, enabled, last_fired
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, kind, device_id, at, time, days, preset, station_id, volume, fade, enabled, last_fired
 		FROM timers ORDER BY kind DESC, time, at, id`)
 	if err != nil {
 		return nil, err
@@ -57,7 +60,7 @@ func (s *Store) ListTimers(ctx context.Context) ([]Timer, error) {
 			volume    sql.NullInt64
 		)
 
-		if err := rows.Scan(&t.ID, &t.Kind, &t.DeviceID, &at, &t.Time, &days, &t.Preset, &t.StationID, &volume, &t.Enabled, &fired); err != nil {
+		if err := rows.Scan(&t.ID, &t.Kind, &t.DeviceID, &at, &t.Time, &days, &t.Preset, &t.StationID, &volume, &t.Fade, &t.Enabled, &fired); err != nil {
 			return nil, err
 		}
 

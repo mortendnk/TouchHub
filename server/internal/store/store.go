@@ -162,6 +162,8 @@ var migrations = []string{
 		enabled    INTEGER NOT NULL DEFAULT 1,
 		last_fired TIMESTAMP
 	);`,
+	// 5: gentle alarms and sleep timers
+	`ALTER TABLE timers ADD COLUMN fade INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

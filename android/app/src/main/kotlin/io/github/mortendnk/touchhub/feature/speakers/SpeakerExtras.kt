@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -94,6 +95,7 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
     val s = all[d.deviceId]
     var aux by remember(s?.auxName) { mutableStateOf(s?.auxName.orEmpty()) }
     var copying by remember { mutableStateOf(false) }
+    var handing by remember { mutableStateOf(false) }
     val others = devices.filter { it.deviceId != d.deviceId && it.online }
     LaunchedEffect(d.deviceId, d.online) { if (d.online) vm.loadSettings(d) }
 
@@ -113,11 +115,33 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
                 TextButton(onClick = { vm.changeSettings(d, auxName = aux.trim()) }, enabled = aux.isNotBlank() && aux != s.auxName) { Text(stringResource(R.string.save)) }
             }
         }
+        if (server && s != null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.start_volume))
+                    Text(stringResource(R.string.start_volume_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                listOf(0, 10, 20).forEach { v ->
+                    androidx.compose.material3.FilterChip(
+                        selected = s.startVolume == v,
+                        onClick = { vm.startVolume(d, v) },
+                        label = { Text(if (v == 0) stringResource(R.string.cec_off) else "$v") },
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+        }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             if (others.isNotEmpty()) {
                 TextButton(onClick = { vm.party(d) }, enabled = d.online) {
                     Icon(Icons.Outlined.Speaker, null)
                     Text(stringResource(R.string.party), Modifier.padding(start = 8.dp))
+                }
+            }
+            if (server && others.isNotEmpty() && !d.standby) {
+                TextButton(onClick = { handing = true }, enabled = d.online) {
+                    Icon(Icons.Outlined.SwapHoriz, null)
+                    Text(stringResource(R.string.handoff), Modifier.padding(start = 8.dp))
                 }
             }
             if (server && "tts" in d.profile.features.orEmpty()) {
@@ -137,6 +161,21 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
                 }
             }
         }
+    }
+
+    if (handing) {
+        AlertDialog(
+            onDismissRequest = { handing = false },
+            title = { Text(stringResource(R.string.handoff)) },
+            text = {
+                Column {
+                    others.forEach { o ->
+                        ListItem(headlineContent = { Text(o.name) }, modifier = Modifier.clickable { vm.handoff(d, o); handing = false })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { handing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (copying) {

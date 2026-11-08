@@ -101,3 +101,39 @@ export function useLive(): Snapshot {
 export function sortedDevices(s: Snapshot): Device[] {
   return Object.values(s.devices).sort((a, b) => a.name.localeCompare(b.name) || a.device_id.localeCompare(b.device_id));
 }
+
+// The speaker the user works with, shared by all pages and the player bar.
+function storedSelection(): string {
+  try {
+    return localStorage.getItem("th.speaker") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+let selected = storedSelection();
+const selListeners = new Set<() => void>();
+
+export function selectDevice(id: string) {
+  selected = id;
+  try {
+    localStorage.setItem("th.speaker", id);
+  } catch {
+    /* storage blocked */
+  }
+  selListeners.forEach((l) => l());
+}
+
+/** Returns the chosen speaker, else the first online one. */
+export function useSelected(): Device | undefined {
+  const live = useLive();
+  const id = useSyncExternalStore(
+    (l) => {
+      selListeners.add(l);
+      return () => selListeners.delete(l);
+    },
+    () => selected,
+  );
+  const list = sortedDevices(live);
+  return live.devices[id] ?? list.find((d) => d.online) ?? list[0];
+}

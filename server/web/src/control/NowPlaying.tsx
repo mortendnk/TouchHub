@@ -1,8 +1,11 @@
-import { Minus, Pause, Play, Plus, Power, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { ArrowRightLeft, Bluetooth, Pause, Play, Power, Settings, SkipBack, SkipForward } from "lucide-react";
+import { useState } from "react";
+import { sortedDevices, useLive } from "../live";
 import { post, stationArt, type Device } from "../api";
 import { putDevice } from "../live";
 import { useT } from "../i18n";
-import { Card, IconButton, Slider, StationLogo, run } from "../ui";
+import { Card, Dialog, IconButton, StationLogo, run } from "../ui";
+import { navigate } from "../session";
 
 // Sources the user can switch to directly. Streaming services and radio are
 // reached through presets and the radio search instead.
@@ -30,7 +33,11 @@ export function NowPlaying({ device }: { device: Device }) {
     : np?.stream_title || [np?.artist, np?.track !== title ? np?.track : ""].filter(Boolean).join(" · ") || sourceLabel(np?.source ?? "", undefined, t("internetRadio"));
   const art = np?.station_id ? stationArt(np.station_id) : np?.art_url;
 
+  const [moving, setMoving] = useState(false);
+  const live = useLive();
+  const others = sortedDevices(live).filter((x) => x.online && x.device_id !== device.device_id);
   const sources = (device.sources ?? []).filter((s) => SWITCHABLE.includes(s.source) && s.status === "READY");
+  const btPairable = (device.profile.features ?? []).includes("bluetooth") && !sources.some((s) => s.source === "BLUETOOTH");
 
   return (
     <Card>
@@ -67,56 +74,18 @@ export function NowPlaying({ device }: { device: Device }) {
             <IconButton label={t("next")} onClick={() => control(device, "/key", { key: "NEXT_TRACK" })} disabled={standby}>
               <SkipForward size={20} />
             </IconButton>
+            <IconButton label={t("handoff")} onClick={() => setMoving(true)} disabled={standby} className="ml-auto bg-transparent!">
+              <ArrowRightLeft size={20} />
+            </IconButton>
+            <IconButton label={t("speakerSettings")} onClick={() => navigate(`/speaker/${device.device_id}`)} className="bg-transparent!">
+              <Settings size={20} />
+            </IconButton>
           </div>
         </div>
       </div>
 
-      <div className="mt-5 border-t border-line pt-4">
-        <div className="flex items-center gap-3">
-          <IconButton
-            label={device.volume?.muted ? t("unmute") : t("mute")}
-            active={device.volume?.muted}
-            onClick={() => control(device, "/volume", { mute: !device.volume?.muted })}
-            disabled={!device.volume}
-          >
-            {device.volume?.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-          </IconButton>
-          <div className="flex-1">
-            <Slider
-              label={t("volume")}
-              value={device.volume?.level ?? 0}
-              onCommit={(level) => control(device, "/volume", { level })}
-              disabled={!device.volume}
-            />
-          </div>
-          <span className="num w-8 text-right text-lg font-semibold">{device.volume?.level ?? "–"}</span>
-        </div>
-        <div className="mt-1 flex items-center justify-end gap-2">
-          <IconButton label={t("volumeDown")} onClick={() => control(device, "/volume", { delta: -2 })} disabled={!device.volume}>
-            <Minus size={18} />
-          </IconButton>
-          <IconButton label={t("volumeUp")} onClick={() => control(device, "/volume", { delta: 2 })} disabled={!device.volume}>
-            <Plus size={18} />
-          </IconButton>
-        </div>
-
-        {device.bass?.available && device.bass.max !== device.bass.min && (
-          <div className="mt-1 flex items-center gap-3">
-            <span className="label w-11 text-center">{t("bass")}</span>
-            <div className="flex-1">
-              <Slider
-                label={t("bass")}
-                value={device.bass.level}
-                min={device.bass.min}
-                max={device.bass.max}
-                onCommit={(level) => control(device, "/bass", { level })}
-              />
-            </div>
-            <span className="num w-10 text-right text-sm text-muted">{device.bass.level}</span>
-          </div>
-        )}
-
-        {sources.length > 0 && (
+      <div className="mt-4">
+        {(sources.length > 0 || btPairable) && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="label mr-1">{t("source")}</span>
             {sources.map((s) => (
@@ -130,9 +99,37 @@ export function NowPlaying({ device }: { device: Device }) {
                 {sourceLabel(s.source, s.label, t("internetRadio"))}
               </button>
             ))}
+            {btPairable && (
+              <button
+                onClick={() => control(device, "/bluetooth", { action: "pair" })}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition ${
+                  np?.source === "BLUETOOTH" ? "bg-accent text-on-accent" : "bg-surface2 hover:brightness-95"
+                }`}
+              >
+                <Bluetooth size={14} /> {t("btPair")}
+              </button>
+            )}
           </div>
         )}
       </div>
+      <Dialog open={moving} title={t("handoff")} onClose={() => setMoving(false)}>
+        <p className="mb-3 text-sm text-muted">{t("handoffHint")}</p>
+        <ul className="flex flex-col gap-1">
+          {others.map((o) => (
+            <li key={o.device_id}>
+              <button
+                className="w-full rounded-tile p-3 text-left hover:bg-surface2"
+                onClick={async () => {
+                  setMoving(false);
+                  await control(device, "/handoff", { to: o.device_id });
+                }}
+              >
+                {o.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Dialog>
     </Card>
   );
 }

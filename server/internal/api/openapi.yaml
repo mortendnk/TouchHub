@@ -659,7 +659,7 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [next, prev, stop] }
+                action: { type: string, enum: [next, prev, stop, shuffle_on, shuffle_off, repeat_off, repeat_all, repeat_one] }
       responses:
         "200": { $ref: "#/components/responses/Device" }
   /devices/{id}/stereo:
@@ -748,6 +748,25 @@ paths:
                   ok: { type: boolean }
                   backup_id: { type: integer }
                   next: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/handoff:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Move what this speaker plays (station, queue) to another speaker
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: { type: string }
+                keep: { type: boolean, description: Leave this speaker playing }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
         "400": { $ref: "#/components/responses/Error" }
   /radio/search:
     get:
@@ -1305,6 +1324,69 @@ paths:
       summary: Revoke an approval
       responses:
         "200": { $ref: "#/components/responses/Firmware" }
+  /system/access:
+    get:
+      tags: [system]
+      summary: Access without login from the home network (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Access" }
+    put:
+      tags: [system]
+      summary: Change access without login (admin)
+      description: >-
+        With household access, devices in the trusted networks (default: the server's own subnets) may listen and
+        operate without login; configuration stays with the admin. Requests through a reverse proxy always need a login.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                household: { type: boolean }
+                networks: { type: array, items: { type: string, examples: ["192.168.178.0/24"] } }
+      responses:
+        "200": { $ref: "#/components/responses/Access" }
+        "400": { $ref: "#/components/responses/Error" }
+  /system/webhooks:
+    get:
+      tags: [system]
+      summary: Outgoing webhooks (admin)
+      responses:
+        "200": { $ref: "#/components/responses/Webhooks" }
+    put:
+      tags: [system]
+      summary: Replace the outgoing webhooks (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                webhooks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      url: { type: string }
+                      events: { type: array, items: { type: string, enum: [power.on, power.off, source.changed, track.changed, volume.changed, device.online, device.offline] } }
+      responses:
+        "200": { $ref: "#/components/responses/Webhooks" }
+        "400": { $ref: "#/components/responses/Error" }
+  /system/webhooks/test:
+    post:
+      tags: [system]
+      summary: Send a test event to all webhooks (admin)
+      responses:
+        "200":
+          description: Number of webhooks called
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: integer }
   /system/backup:
     post:
       tags: [system]
@@ -1592,7 +1674,8 @@ components:
       type: object
       properties:
         setup_required: { type: boolean }
-        authenticated: { type: boolean }
+        authenticated: { type: boolean, description: May use TouchHub (admin or household) }
+        role: { type: string, enum: [admin, household, ""] }
         version: { type: string }
     Event:
       type: object

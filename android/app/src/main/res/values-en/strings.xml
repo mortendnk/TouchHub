@@ -70,6 +70,7 @@
     <string name="group_members">Other speakers</string>
     <string name="group_volume">Group volume</string>
     <string name="groups">Groups</string>
+    <string name="handoff">Move to another speaker</string>
     <string name="health_devices">%1$d of %2$d speakers online</string>
     <string name="internet_radio">Internet radio</string>
     <string name="ip_address">IP address</string>
@@ -156,6 +157,7 @@
     <string name="recents_gone">Bose cloud only</string>
     <string name="remove_favorite">Remove from favorites</string>
     <string name="rename">Rename</string>
+    <string name="repeat">Repeat</string>
     <string name="reset_app">Disconnect and set up again</string>
     <string name="result">Result: %1$s</string>
     <string name="run">Run</string>
@@ -179,6 +181,7 @@
     <string name="share_title">Which speaker?</string>
     <string name="shortcut_preset1">Preset 1</string>
     <string name="shortcut_tv_mode">TV mode</string>
+    <string name="shuffle">Shuffle</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_until">%1$s switches off at %2$s</string>
     <string name="soundbar">Soundbar</string>
@@ -186,6 +189,8 @@
     <string name="speaker_settings">Speaker settings</string>
     <string name="speaker_time">Speaker time: %1$s</string>
     <string name="standby">Standby</string>
+    <string name="start_volume">Start volume</string>
+    <string name="start_volume_hint">when switched on at the speaker</string>
     <string name="sun">Su</string>
     <string name="thu">Th</string>
     <string name="time">Time (HH:MM)</string>

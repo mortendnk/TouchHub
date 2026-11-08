@@ -105,6 +105,7 @@ func newEnv(t *testing.T) *env {
 	r := chi.NewRouter()
 	(&api.Server{
 		Library: lib, Player: &library.Player{Devices: mgr, Poll: 50 * time.Millisecond}, MaxUploadBytes: 1 << 20,
+		Hooks:  &automation.Notifier{Store: st, Hub: hub},
 		TuneIn: &media.TuneIn{BaseURL: tunein.URL}, FirmwareDir: fwDir,
 		Scenes: &automation.Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond, Safety: guard},
 		Store:  st, Devices: mgr, Hub: hub, Radio: &media.RadioBrowser{BaseURL: rb.URL},
@@ -116,6 +117,12 @@ func newEnv(t *testing.T) *env {
 
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
+
+	// Tests run on 127.0.0.1, which counts as home network; household
+	// access is switched off unless a test turns it on.
+	if err := st.SetSetting(ctx, "access", `{"household":false}`); err != nil {
+		t.Fatal(err)
+	}
 
 	key, err := api.EnsureAPIKey(ctx, st)
 	if err != nil {

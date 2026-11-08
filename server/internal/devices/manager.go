@@ -113,6 +113,9 @@ type Manager struct {
 	// Safety turns speakers back down during quiet hours when the owner
 	// enabled enforcement (nil: never).
 	Safety *safety.Guard
+	// StartVolume returns the volume a speaker gets when it is switched on
+	// outside TouchHub (button, remote, other app); 0 leaves it alone.
+	StartVolume func(ctx context.Context, id string) int
 	// NoClockSync stops setting the clock of speakers with a display. The
 	// Bose cloud used to do that; without it the clock drifts or stays unset.
 	NoClockSync bool
@@ -130,6 +133,7 @@ type managed struct {
 	lastJSON []byte
 	infoAt   time.Time
 	clockAt  time.Time
+	touched  time.Time // last command through TouchHub
 	ws       *client.WebSocketClient
 	refresh  chan struct{}
 	restart  chan struct{}
@@ -474,6 +478,7 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 	ep := md.ep
 	needInfo := time.Since(md.infoAt) > m.infoInterval()
 	wasOnline := md.state.Online
+	wasStandby := md.state.NowPlaying == nil || md.state.NowPlaying.Standby
 	md.mu.Unlock()
 
 	c := ep.Client(m.timeout())
@@ -523,6 +528,7 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 	}
 
 	m.syncClock(id, md, c, profile)
+	m.applyStartVolume(ctx, id, md, c, wasStandby, next)
 
 	md.mu.Lock()
 	s := &md.state
@@ -765,4 +771,41 @@ func (m *Manager) DiscoverNow(ctx context.Context) []Found {
 	}
 
 	return found
+}
+
+// Touch records that TouchHub just controlled the speaker; the start volume
+// then stays out of the way (an alarm or scene sets its own volume).
+func (m *Manager) Touch(id string) {
+	if md, ok := m.lookup(id); ok {
+		md.mu.Lock()
+		md.touched = time.Now()
+		md.mu.Unlock()
+	}
+}
+
+func (m *Manager) applyStartVolume(ctx context.Context, id string, md *managed, c *client.Client, wasStandby bool, next State) {
+	if m.StartVolume == nil || !wasStandby || next.NowPlaying == nil || next.NowPlaying.Standby || next.Volume == nil {
+		return
+	}
+
+	md.mu.Lock()
+	recent := time.Since(md.touched) < 20*time.Second
+	md.mu.Unlock()
+
+	if recent {
+		return
+	}
+
+	want := m.StartVolume(ctx, id)
+	if want <= 0 || want == next.Volume.Level {
+		return
+	}
+
+	if limit, ok := m.Safety.Enforced(ctx, want); ok {
+		want = limit
+	}
+
+	if err := c.SetVolume(want); err == nil {
+		m.log().Info("start volume", "device", id, "was", next.Volume.Level, "now", want)
+	}
 }

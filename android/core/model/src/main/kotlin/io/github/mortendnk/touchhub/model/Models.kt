@@ -257,6 +257,7 @@ data class Timer(
     val preset: Int? = null,
     @SerialName("station_id") val stationId: String? = null,
     val volume: Int? = null,
+    val fade: Int? = null,
     val enabled: Boolean = true,
 )
 
@@ -266,6 +267,7 @@ data class SpeakerSettings(
     val clock: ClockSettings? = null,
     @SerialName("auto_off") val autoOff: Boolean? = null,
     @SerialName("aux_name") val auxName: String? = null,
+    @SerialName("start_volume") val startVolume: Int = 0,
     val bluetooth: BluetoothSettings? = null,
     val network: NetworkSettings? = null,
     val components: List<Component> = emptyList(),
@@ -337,4 +339,10 @@ data class LibraryItem(
 data class QueueTrack(val id: String = "", val title: String = "", val artist: String? = null)
 
 @Serializable
-data class QueueState(val active: Boolean = false, val position: Int = 0, val tracks: List<QueueTrack> = emptyList())
+data class QueueState(
+    val active: Boolean = false,
+    val position: Int = 0,
+    val tracks: List<QueueTrack> = emptyList(),
+    val shuffle: Boolean = false,
+    val repeat: String = "off",
+)

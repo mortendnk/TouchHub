@@ -115,9 +115,18 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		}
 
+		rl := roleAdmin
+
+		// A wrong key is an error, not a reason to fall back to household.
+		presented := r.Header.Get("X-API-Key") != "" || strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
+
 		if kind == authNone {
-			writeError(w, http.StatusUnauthorized, errors.New("missing or wrong API key or session"))
-			return
+			if presented || !s.householdAllowed(r) {
+				writeError(w, http.StatusUnauthorized, errors.New("missing or wrong API key or session"))
+				return
+			}
+
+			rl = roleHousehold
 		}
 
 		// Cookie sessions: reject cross-site writes (SameSite=Strict already
@@ -127,7 +136,12 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r)
+		if rl == roleHousehold && r.Method != http.MethodGet && r.Method != http.MethodHead && !sameOrigin(r) {
+			writeError(w, http.StatusForbidden, errors.New("cross-origin request rejected"))
+			return
+		}
+
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, rl)))
 	})
 }
 
@@ -202,13 +216,26 @@ func (s *Server) passwordSet(ctx context.Context) bool {
 // AuthStatus tells the web UI what to show.
 type AuthStatus struct {
 	SetupRequired bool   `json:"setup_required"` // no admin password yet
-	Authenticated bool   `json:"authenticated"`
+	Authenticated bool   `json:"authenticated"`  // may use the app (admin or household)
+	Role          string `json:"role"`           // admin, household or empty
 	Version       string `json:"version"`
 }
 
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	kind, _ := s.authenticate(r)
-	writeJSON(w, http.StatusOK, AuthStatus{SetupRequired: !s.passwordSet(r.Context()), Authenticated: kind != authNone, Version: s.Version})
+
+	rl := roleNone
+
+	switch {
+	case kind != authNone:
+		rl = roleAdmin
+	case s.householdAllowed(r):
+		rl = roleHousehold
+	}
+
+	writeJSON(w, http.StatusOK, AuthStatus{
+		SetupRequired: !s.passwordSet(r.Context()), Authenticated: rl != roleNone, Role: rl.String(), Version: s.Version,
+	})
 }
 
 // SetupRequest sets the first admin password. The admin API key proves

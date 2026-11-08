@@ -65,6 +65,11 @@ func (s *Server) createTimer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if t.Fade < 0 || t.Fade > 30 {
+		writeError(w, http.StatusBadRequest, errors.New("fade must be 0 to 30 minutes"))
+		return
+	}
+
 	t.Enabled = true
 
 	id, err := s.Store.SaveTimer(r.Context(), t)

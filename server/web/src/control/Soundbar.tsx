@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { post, type Device, type Range } from "../api";
 import { putDevice } from "../live";
+import { useIsAdmin } from "../session";
 import { useT, type Key } from "../i18n";
 import { Card, IconButton, Slider, run } from "../ui";
 
@@ -18,6 +19,7 @@ const CEC_MODES: { value: string; label: Key }[] = [
 // Soundbar settings of the ST300 and similar products.
 export function Soundbar({ device }: { device: Device }) {
   const { t } = useT();
+  const admin = useIsAdmin();
   const p = device.pro;
   if (!p) return null;
 
@@ -82,7 +84,7 @@ export function Soundbar({ device }: { device: Device }) {
       )}
 
       <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
-        {p.cec_mode && (
+        {admin && p.cec_mode && (
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium">{t("cec")}</span>
             <select
@@ -98,7 +100,7 @@ export function Soundbar({ device }: { device: Device }) {
             </select>
           </label>
         )}
-        {p.hdmi_assignment && (
+        {admin && p.hdmi_assignment && (
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium">{t("hdmi")}</span>
             <select

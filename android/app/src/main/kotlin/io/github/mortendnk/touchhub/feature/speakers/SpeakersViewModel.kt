@@ -101,6 +101,15 @@ class SpeakersViewModel @Inject constructor(
     }
 
     fun party(d: Device) = run { repo.party(d.deviceId) }
+    fun handoff(d: Device, to: Device) = run {
+        repo.server()?.api?.handoff(d.deviceId, io.github.mortendnk.touchhub.network.HandoffRequest(to.deviceId)) ?: error(io.github.mortendnk.touchhub.data.SpeakerRepository.NO_SERVER)
+        repo.refresh(to.deviceId)
+        repo.refresh(d.deviceId)
+    }
+    fun startVolume(d: Device, v: Int) = run {
+        val s = repo.server()?.api?.changeSettings(d.deviceId, SettingsRequest(startVolume = v)) ?: error(io.github.mortendnk.touchhub.data.SpeakerRepository.NO_SERVER)
+        speakerSettings.value = speakerSettings.value + (d.deviceId to s)
+    }
     fun chime(d: Device) = run { repo.chime(d.deviceId) }
     fun chimeAll() = run { repo.server()?.api?.announce(io.github.mortendnk.touchhub.network.AnnounceRequest()) }
     fun copyPresets(d: Device, targets: List<String>) = run {

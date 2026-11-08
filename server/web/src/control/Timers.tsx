@@ -26,6 +26,7 @@ export function Timers({ device }: { device: Device }) {
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [preset, setPreset] = useState(1);
   const [volume, setVolume] = useState(20);
+  const [fade, setFade] = useState(5);
 
   const load = () => run(() => get<Timer[]>("/timers")).then((l) => l && setTimers(l));
 
@@ -35,7 +36,7 @@ export function Timers({ device }: { device: Device }) {
 
   const sleep = async (minutes: number) => {
     const at = new Date(Date.now() + minutes * 60_000).toISOString();
-    if (await run(() => post("/timers", { kind: "sleep", device_id: device.device_id, at }))) {
+    if (await run(() => post("/timers", { kind: "sleep", device_id: device.device_id, at, fade: Math.min(5, minutes) }))) {
       toast(`${device.name}: ${t("sleepIn")} ${minutes} min`);
       load();
     }
@@ -43,7 +44,7 @@ export function Timers({ device }: { device: Device }) {
 
   const alarm = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => post("/timers", { kind: "alarm", device_id: device.device_id, time, days, preset, volume }))) load();
+    if (await run(() => post("/timers", { kind: "alarm", device_id: device.device_id, time, days, preset, volume, fade }))) load();
   };
 
   const remove = async (id: number) => {
@@ -84,6 +85,16 @@ export function Timers({ device }: { device: Device }) {
           <label className="flex items-center gap-1">
             {t("volume")}
             <input type="number" min={5} max={60} className={`${inputClass} w-20`} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
+          </label>
+          <label className="flex items-center gap-1">
+            {t("fadeIn")}
+            <select className={`${inputClass} w-24`} value={fade} onChange={(e) => setFade(Number(e.target.value))}>
+              {[0, 2, 5, 10, 15].map((m) => (
+                <option key={m} value={m}>
+                  {m === 0 ? t("off") : `${m} min`}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
         <div className="flex flex-wrap gap-1">

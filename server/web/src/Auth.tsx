@@ -18,7 +18,7 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-export function Login({ onDone }: { onDone: () => void }) {
+export function LoginForm({ onDone }: { onDone: () => void }) {
   const { t } = useT();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -38,16 +38,24 @@ export function Login({ onDone }: { onDone: () => void }) {
   };
 
   return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Field label={t("password")}>
+        <input type="password" autoComplete="current-password" autoFocus className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <Button type="submit" variant="primary" busy={busy} disabled={!password}>
+        {t("login")}
+      </Button>
+    </form>
+  );
+}
+
+export function Login({ onDone }: { onDone: () => void }) {
+  const { t } = useT();
+
+  return (
     <Frame title={t("loginTitle")}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label={t("password")}>
-          <input type="password" autoComplete="current-password" autoFocus className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <Button type="submit" variant="primary" busy={busy} disabled={!password}>
-          {t("login")}
-        </Button>
-      </form>
+      <LoginForm onDone={onDone} />
     </Frame>
   );
 }

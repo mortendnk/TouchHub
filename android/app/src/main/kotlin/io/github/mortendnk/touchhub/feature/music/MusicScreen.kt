@@ -19,6 +19,9 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -181,6 +184,15 @@ fun MusicScreen(vm: MusicViewModel = hiltViewModel()) {
                         IconButton(onClick = { vm.queueAction("prev") }) { Icon(Icons.Outlined.SkipPrevious, stringResource(R.string.prev)) }
                         IconButton(onClick = { vm.queueAction("next") }) { Icon(Icons.Outlined.SkipNext, stringResource(R.string.next)) }
                         IconButton(onClick = { vm.queueAction("stop") }) { Icon(Icons.Outlined.Stop, stringResource(R.string.music_queue_stop)) }
+                        androidx.compose.material3.IconToggleButton(checked = q.shuffle, onCheckedChange = { vm.queueAction(if (it) "shuffle_on" else "shuffle_off") }) {
+                            Icon(Icons.Outlined.Shuffle, stringResource(R.string.shuffle))
+                        }
+                        androidx.compose.material3.IconToggleButton(
+                            checked = q.repeat != "off",
+                            onCheckedChange = { vm.queueAction(when (q.repeat) { "off" -> "repeat_all"; "all" -> "repeat_one"; else -> "repeat_off" }) },
+                        ) {
+                            Icon(if (q.repeat == "one") Icons.Outlined.RepeatOne else Icons.Outlined.Repeat, stringResource(R.string.repeat))
+                        }
                     }
                     q.tracks.forEachIndexed { i, t ->
                         Text(

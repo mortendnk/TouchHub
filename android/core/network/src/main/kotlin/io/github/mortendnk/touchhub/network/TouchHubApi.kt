@@ -94,7 +94,11 @@ data class SettingsRequest(
     @SerialName("sync_clock") val syncClock: Boolean? = null,
     @SerialName("auto_off") val autoOff: Boolean? = null,
     @SerialName("aux_name") val auxName: String? = null,
+    @SerialName("start_volume") val startVolume: Int? = null,
 )
+
+@Serializable
+data class HandoffRequest(val to: String)
 
 @Serializable
 data class BluetoothRequest(val action: String)
@@ -150,6 +154,7 @@ interface TouchHubApi {
     @POST("devices/{id}/recents/play") suspend fun playRecent(@Path("id") id: String, @Body body: IndexRequest): Device
     @POST("devices/{id}/notify") suspend fun notify(@Path("id") id: String, @Body body: NotifyRequest): Device
     @POST("devices/{id}/party") suspend fun party(@Path("id") id: String): Device
+    @POST("devices/{id}/handoff") suspend fun handoff(@Path("id") id: String, @Body body: HandoffRequest): Device
     @POST("devices/{id}/presets/copy") suspend fun copyPresets(@Path("id") id: String, @Body body: CopyPresetsRequest): List<CopyPresetsResult>
 
     @GET("radio/search") suspend fun search(

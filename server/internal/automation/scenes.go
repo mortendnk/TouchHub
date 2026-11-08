@@ -106,6 +106,8 @@ func (r *Runner) apply(ctx context.Context, a store.SceneAction, st devices.Stat
 		return nil
 	}
 
+	r.Devices.Touch(a.DeviceID)
+
 	// Volume first, so content never starts loud.
 	if a.Volume != nil {
 		if err := c.SetVolume(r.Safety.Limit(ctx, a.DeviceID, nil, *a.Volume)); err != nil {

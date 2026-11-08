@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gesellix/bose-soundtouch/pkg/models"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/safety"
@@ -46,7 +48,22 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, devices.ReadSettings(r.Context(), ep, c, st, s.timeout()))
+	set := devices.ReadSettings(r.Context(), ep, c, st, s.timeout())
+	set.StartVolume = s.StartVolume(r.Context(), id)
+
+	writeJSON(w, http.StatusOK, set)
+}
+
+// StartVolume is the stored start volume of a speaker (0 = off).
+func (s *Server) StartVolume(ctx context.Context, id string) int {
+	v, err := s.Store.GetSetting(ctx, "start_volume."+id)
+	if err != nil {
+		return 0
+	}
+
+	n, _ := strconv.Atoi(v)
+
+	return n
 }
 
 // SettingsRequest changes speaker settings; omitted fields stay as they are.
@@ -57,6 +74,7 @@ type SettingsRequest struct {
 	SyncClock       bool    `json:"sync_clock,omitempty"` // set the speaker clock to the server time
 	AutoOff         *bool   `json:"auto_off,omitempty"`
 	AuxName         *string `json:"aux_name,omitempty"`
+	StartVolume     *int    `json:"start_volume,omitempty"` // 0 switches it off
 }
 
 var errSettingNotTaken = errors.New("the speaker did not take the setting")
@@ -68,7 +86,7 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	clock := req.ClockEnabled != nil || req.ClockFormat != "" || req.ClockBrightness != nil || req.SyncClock
-	if !clock && req.AutoOff == nil && req.AuxName == nil {
+	if !clock && req.AutoOff == nil && req.AuxName == nil && req.StartVolume == nil {
 		writeError(w, http.StatusBadRequest, errNothingToChange)
 		return
 	}
@@ -82,6 +100,18 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.logger().Info("control", "device", id, "name", st.Name, "action", "settings", "remote", clientAddr(r), "agent", r.UserAgent())
+
+	if req.StartVolume != nil {
+		if *req.StartVolume < 0 || *req.StartVolume > 100 {
+			writeError(w, http.StatusBadRequest, errors.New("start_volume must be 0 (off) to 100"))
+			return
+		}
+
+		if err := s.Store.SetSetting(r.Context(), "start_volume."+id, strconv.Itoa(*req.StartVolume)); err != nil {
+			writeErr(w, err)
+			return
+		}
+	}
 
 	if err := s.applySettings(st, req); err != nil {
 		writeErr(w, err)
@@ -99,6 +129,8 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	ep, _ := s.Devices.Endpoint(id)
 	c, _ := s.Devices.Client(id)
 	got := devices.ReadSettings(r.Context(), ep, c, st, s.timeout())
+
+	got.StartVolume = s.StartVolume(r.Context(), id)
 
 	if err := settingsTaken(req, got); err != nil {
 		writeError(w, http.StatusBadGateway, err)
@@ -210,6 +242,11 @@ type BluetoothRequest struct {
 func (s *Server) bluetooth(w http.ResponseWriter, r *http.Request) {
 	var req BluetoothRequest
 	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	if req.Action == "clear" && roleOf(r) != roleAdmin {
+		writeError(w, http.StatusForbidden, errAdminOnly)
 		return
 	}
 
@@ -605,4 +642,125 @@ func (s *Server) putQuietHours(w http.ResponseWriter, r *http.Request) {
 	s.logger().Info("quiet hours changed", "enabled", q.Enabled, "start", q.Start, "end", q.End, "max", q.MaxVolume, "enforce", q.Enforce, "remote", clientAddr(r))
 
 	s.getQuietHours(w, r)
+}
+
+// ---- move playback to another speaker ----
+
+// HandoffRequest moves what a speaker plays to another one.
+type HandoffRequest struct {
+	To string `json:"to"`
+	// Keep leaves the first speaker playing (play on both, not a group).
+	Keep bool `json:"keep,omitempty"`
+}
+
+func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
+	var req HandoffRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	s.control(w, r, func(ctx context.Context, id string, from devices.State) error {
+		to, err := s.Devices.Get(req.To)
+		if err != nil {
+			return err
+		}
+
+		if to.DeviceID == id {
+			return fmt.Errorf("%w: choose another speaker", errBadRequest)
+		}
+
+		s.Devices.Touch(to.DeviceID)
+
+		tc, err := s.Devices.Client(to.DeviceID)
+		if err != nil {
+			return err
+		}
+
+		fc, err := s.Devices.Client(id)
+		if err != nil {
+			return err
+		}
+
+		// Same loudness on the new speaker, within the safety rules.
+		if from.Volume != nil {
+			_ = tc.SetVolume(s.safeVolume(ctx, to, from.Volume.Level))
+		}
+
+		if s.Player.Active(id) {
+			if err := s.Player.Move(ctx, id, to.DeviceID); err != nil {
+				return err
+			}
+		} else {
+			np, err := fc.GetNowPlaying()
+			if err != nil {
+				return err
+			}
+
+			switch {
+			case np.Source == "STANDBY":
+				return fmt.Errorf("%w: %s plays nothing", errBadRequest, from.Name)
+			case np.Source == "AUX" || np.Source == "BLUETOOTH" || np.Source == "PRODUCT":
+				return fmt.Errorf("%w: an input of %s cannot move to another speaker (use a group instead)", errBadRequest, from.Name)
+			case np.ContentItem == nil || np.ContentItem.Location == "":
+				return fmt.Errorf("%w: this source cannot be moved", errBadRequest)
+			}
+
+			// Speakers without internet radio source play the stream proxy
+			// over UPnP instead.
+			rs, isStation := media.ResolveForeignStation(np.ContentItem.Location)
+
+			switch {
+			case np.Source == "LOCAL_INTERNET_RADIO" && isStation && !hasInternetRadio(to):
+				if err := tc.PlayURLViaUPnP(rs.StreamURL); err != nil {
+					return err
+				}
+			default:
+				if err := tc.SelectContentItem(np.ContentItem); err != nil {
+					return err
+				}
+			}
+		}
+
+		if !req.Keep {
+			if np, err := fc.GetNowPlaying(); err == nil && np.Source != "STANDBY" {
+				_ = fc.SendKey("POWER")
+			}
+		}
+
+		s.Devices.Refresh(to.DeviceID)
+
+		return nil
+	})
+}
+
+// ---- outgoing webhooks ----
+
+func (s *Server) getWebhooks(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"webhooks": automation.LoadWebhooks(r.Context(), s.Store), "events": automation.HookEvents})
+}
+
+func (s *Server) putWebhooks(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Webhooks []automation.Webhook `json:"webhooks"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	if err := automation.SaveWebhooks(r.Context(), s.Store, req.Webhooks); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	s.getWebhooks(w, r)
+}
+
+func (s *Server) testWebhooks(w http.ResponseWriter, r *http.Request) {
+	if s.Hooks == nil {
+		writeError(w, http.StatusServiceUnavailable, errors.New("webhooks are not running"))
+		return
+	}
+
+	n := s.Hooks.Send(r.Context(), automation.HookPayload{Event: automation.HookTest, Time: time.Now().UTC()})
+	writeJSON(w, http.StatusOK, map[string]int{"sent": n})
 }

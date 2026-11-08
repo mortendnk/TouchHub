@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,6 +49,7 @@ type App struct {
 	Safety    *safety.Guard
 	Library   *library.Library
 	Player    *library.Player
+	Hooks     *automation.Notifier
 	Started   time.Time
 }
 
@@ -130,6 +132,12 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		Log: log.With("component", "safety"),
 	}
 	a.Devices.Safety = a.Safety
+	a.Devices.StartVolume = func(ctx context.Context, id string) int {
+		v, _ := st.GetSetting(ctx, "start_volume."+id)
+		n, _ := strconv.Atoi(v)
+
+		return n
+	}
 	a.Scenes = &automation.Runner{Devices: a.Devices, Store: st, PublicURL: public, Safety: a.Safety, Log: log}
 	secret, err := librarySecret(context.Background(), st)
 	if err != nil {
@@ -141,6 +149,7 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		a.Library.Search = func(context.Context) ([]library.Server, error) { return nil, nil }
 	}
 
+	a.Hooks = &automation.Notifier{Store: st, Hub: hub, Log: log.With("component", "webhooks")}
 	a.Player = &library.Player{Devices: a.Devices, Log: log.With("component", "queue")}
 
 	a.Backups = &automation.Backups{Store: st, DataDir: cfg.DataDir, Log: log.With("component", "backup")}
@@ -170,6 +179,7 @@ func (a *App) Start(ctx context.Context) error {
 	go a.Devices.KeepGroups(ctx, 30*time.Second)
 	go (&automation.Scheduler{Store: a.Store, Runner: a.Scenes, Location: a.Config.Location(), Log: a.Log.With("component", "timers")}).Run(ctx)
 	go a.Backups.Nightly(ctx, a.Config.Location())
+	go a.Hooks.Run(ctx)
 
 	return nil
 }
@@ -193,7 +203,7 @@ func (a *App) Router() http.Handler {
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
 		Safety:  a.Safety,
-		Library: a.Library, Player: a.Player, MaxUploadBytes: int64(a.Config.Library.MaxUploadMB) << 20,
+		Library: a.Library, Player: a.Player, Hooks: a.Hooks, MaxUploadBytes: int64(a.Config.Library.MaxUploadMB) << 20,
 		TuneIn: a.tuneIn(), FFmpeg: a.Config.Media.FFmpeg, FirmwareDir: a.Config.SWUpdate.FirmwareDir,
 		Metrics: a.Config.Metrics.Enabled, MetricsPublic: a.Config.Metrics.Public,
 	}).Mount(r)

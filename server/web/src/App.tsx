@@ -1,32 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, LogOut, Moon, Sun, SunMoon } from "lucide-react";
+import { Download, LogIn, LogOut, Moon, Sun, SunMoon } from "lucide-react";
 import { get, post, setUnauthorizedHandler, type AuthStatus, type Device } from "./api";
 import { connect, disconnect, putDevice, useLive } from "./live";
-import { setLang, useT } from "./i18n";
-import { IconButton, Toasts, run } from "./ui";
-import { Login, Setup } from "./Auth";
+import { setLang, useT, type Key } from "./i18n";
+import { Dialog, IconButton, Toasts, run } from "./ui";
+import { Login, LoginForm, Setup } from "./Auth";
 import { Logo } from "./Logo";
 import { useInstall } from "./install";
+import { navigate, setRole, usePath } from "./session";
+import { PlayerBar } from "./PlayerBar";
 import { ControlPage } from "./control/ControlPage";
 import { ManagePage } from "./manage/ManagePage";
 import { MusicPage } from "./music/MusicPage";
+import { RoomsPage } from "./rooms/RoomsPage";
+import { SpeakerPage } from "./speaker/SpeakerPage";
 
 type Theme = "auto" | "light" | "dark";
-
-function useRoute(): [string, (to: string) => void] {
-  const [path, setPath] = useState(location.pathname);
-  useEffect(() => {
-    const on = () => setPath(location.pathname);
-    addEventListener("popstate", on);
-    return () => removeEventListener("popstate", on);
-  }, []);
-  const navigate = useCallback((to: string) => {
-    if (to !== location.pathname) history.pushState(null, "", to);
-    setPath(to);
-    scrollTo(0, 0);
-  }, []);
-  return [path, navigate];
-}
 
 function useTheme(): [Theme, () => void] {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -50,23 +39,43 @@ function useTheme(): [Theme, () => void] {
   return [theme, next];
 }
 
+type Section = "control" | "music" | "rooms" | "manage" | "speaker";
+
+function sectionOf(path: string): Section {
+  for (const s of ["music", "rooms", "manage", "speaker"] as const) {
+    if (path === `/${s}` || path.startsWith(`/${s}/`)) return s;
+  }
+  return "control";
+}
+
+const NAV: { id: Section; label: Key; admin?: boolean }[] = [
+  { id: "control", label: "listen" },
+  { id: "music", label: "music" },
+  { id: "rooms", label: "rooms" },
+  { id: "manage", label: "manage", admin: true },
+];
+
 export function App() {
   const { t, lang } = useT();
-  const [path, navigate] = useRoute();
+  const path = usePath();
   const [theme, nextTheme] = useTheme();
   const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
   const live = useLive();
   const install = useInstall();
 
   const checkAuth = useCallback(() => {
     get<AuthStatus>("/auth/status")
-      .then(setAuth)
+      .then((a) => {
+        setAuth(a);
+        setRole(a.role ?? (a.authenticated ? "admin" : ""));
+      })
       .catch(() => setAuth({ setup_required: false, authenticated: false, version: "" }));
   }, []);
 
   useEffect(() => {
     checkAuth();
-    setUnauthorizedHandler(() => setAuth((a) => (a ? { ...a, authenticated: false } : a)));
+    setUnauthorizedHandler(checkAuth);
   }, [checkAuth]);
 
   useEffect(() => {
@@ -80,8 +89,10 @@ export function App() {
   if (auth.setup_required) return <Setup onDone={checkAuth} />;
   if (!auth.authenticated) return <Login onDone={checkAuth} />;
 
-  const section = path.startsWith("/manage") ? "manage" : path.startsWith("/music") ? "music" : "control";
-  const deviceId = path.startsWith("/control/") ? decodeURIComponent(path.slice("/control/".length)) : undefined;
+  const admin = auth.role !== "household";
+  let section = sectionOf(path);
+  if (section === "manage" && !admin) section = "control";
+  const rest = path.split("/").slice(2).map(decodeURIComponent);
 
   const logout = async () => {
     await run(() => post("/auth/logout"));
@@ -93,7 +104,7 @@ export function App() {
   const themeName = theme === "light" ? t("themeLight") : theme === "dark" ? t("themeDark") : t("themeAuto");
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pb-40 sm:px-6 sm:pb-28">
       <header className="sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-2 bg-bg/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:gap-3 sm:px-6">
         <a
           href="/control"
@@ -104,24 +115,27 @@ export function App() {
           className="flex items-center gap-2.5"
         >
           <Logo size={34} />
-          <span className="hidden text-lg font-semibold tracking-tight sm:inline">{t("appName")}</span>
+          <span className="hidden text-lg font-semibold tracking-tight lg:inline">{t("appName")}</span>
         </a>
 
-        <nav className="flex rounded-full bg-surface2 p-1 text-sm sm:ml-2">
-          {(["control", "music", "manage"] as const).map((s) => (
-            <a
-              key={s}
-              href={`/${s}`}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(`/${s}`);
-              }}
-              aria-current={section === s ? "page" : undefined}
-              className={`flex min-h-9 items-center rounded-full px-3 font-medium sm:px-4 ${section === s ? "bg-surface shadow-sm" : "text-muted"}`}
-            >
-              {t(s)}
-            </a>
-          ))}
+        <nav className="flex overflow-x-auto rounded-full bg-surface2 p-1 text-sm [scrollbar-width:none] sm:ml-2">
+          {NAV.filter((n) => admin || !n.admin).map((n) => {
+            const active = section === n.id || (n.id === "control" && section === "speaker");
+            return (
+              <a
+                key={n.id}
+                href={`/${n.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`/${n.id}`);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-9 shrink-0 items-center rounded-full px-3 font-medium sm:px-4 ${active ? "bg-surface shadow-sm" : "text-muted"}`}
+              >
+                {t(n.label)}
+              </a>
+            );
+          })}
         </nav>
 
         <div className="ml-auto flex items-center sm:gap-1.5">
@@ -146,14 +160,44 @@ export function App() {
           <IconButton label={`${t("theme")}: ${themeName}`} onClick={nextTheme} className="w-9! bg-transparent! sm:w-11!">
             <ThemeIcon size={18} />
           </IconButton>
-          <IconButton label={t("logout")} onClick={logout} className="w-9! bg-transparent! sm:w-11!">
-            <LogOut size={18} />
-          </IconButton>
+          {admin ? (
+            <IconButton label={t("logout")} onClick={logout} className="w-9! bg-transparent! sm:w-11!">
+              <LogOut size={18} />
+            </IconButton>
+          ) : (
+            <IconButton label={t("adminLogin")} onClick={() => setLoginOpen(true)} className="w-9! bg-transparent! sm:w-11!">
+              <LogIn size={18} />
+            </IconButton>
+          )}
         </div>
       </header>
 
-      <main>{section === "manage" ? <ManagePage /> : section === "music" ? <MusicPage /> : <ControlPage deviceId={deviceId} navigate={navigate} />}</main>
+      <main>
+        {section === "manage" ? (
+          <ManagePage tab={rest[0]} />
+        ) : section === "music" ? (
+          <MusicPage />
+        ) : section === "rooms" ? (
+          <RoomsPage />
+        ) : section === "speaker" && rest[0] ? (
+          <SpeakerPage id={rest[0]} />
+        ) : (
+          <ControlPage deviceId={rest[0]} />
+        )}
+      </main>
+
+      <PlayerBar />
       <Toasts />
+
+      <Dialog open={loginOpen} title={t("adminLogin")} onClose={() => setLoginOpen(false)}>
+        <p className="mb-4 text-sm text-muted">{t("adminLoginHint")}</p>
+        <LoginForm
+          onDone={() => {
+            setLoginOpen(false);
+            checkAuth();
+          }}
+        />
+      </Dialog>
     </div>
   );
 }

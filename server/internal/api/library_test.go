@@ -273,3 +273,76 @@ func TestStereoWiFiResetFirmware(t *testing.T) {
 		t.Fatalf("revoke = %+v", fw)
 	}
 }
+
+func TestQueueModesAndHandoff(t *testing.T) {
+	e := newEnv(t)
+	a, b := addBoth(e)
+
+	if code := e.upload("", map[string]string{"1 A.mp3": "a", "2 B.mp3": "b"}); code != http.StatusOK {
+		t.Fatalf("upload: %d", code)
+	}
+
+	ida := "/devices/" + a.DeviceID
+	e.must("POST", ida+"/library/play", api.LibraryPlayRequest{Source: "local", Container: ""}, nil)
+
+	e.must("POST", ida+"/queue", map[string]string{"action": "repeat_one"}, nil)
+	e.must("POST", ida+"/key", map[string]string{"key": "SHUFFLE_ON"}, nil)
+
+	var q library.QueueState
+	e.must("GET", ida+"/queue", nil, &q)
+
+	if q.Repeat != "one" || !q.Shuffle || len(q.Tracks) != 2 {
+		t.Fatalf("queue = %+v", q)
+	}
+
+	// Repeat one: the same track starts again at its end.
+	time.Sleep(120 * time.Millisecond)
+	e.dev1.FinishTrack()
+	waitFor(t, "repeat", func() bool { return len(e.dev1.Snapshot().UPnPPlays) == 2 })
+
+	if p := e.dev1.Snapshot().UPnPPlays; p[0] != p[1] {
+		t.Fatalf("repeat one played %v", p)
+	}
+
+	// Hand the queue over to the other speaker: same track, first one off.
+	e.must("POST", ida+"/handoff", api.HandoffRequest{To: b.DeviceID}, nil)
+
+	if p := e.dev2.Snapshot().UPnPPlays; len(p) != 1 || p[0] != e.dev1.Snapshot().UPnPPlays[1] {
+		t.Fatalf("handoff played %v", p)
+	}
+
+	if !e.dev1.Snapshot().Standby {
+		t.Fatal("first speaker still on after handoff")
+	}
+
+	e.must("GET", "/devices/"+b.DeviceID+"/queue", nil, &q)
+
+	if !q.Active || q.Repeat != "one" {
+		t.Fatalf("moved queue = %+v", q)
+	}
+}
+
+func TestHandoffRadioToSpeakerWithoutRadioSource(t *testing.T) {
+	e := newEnv(t)
+	a, _ := addBoth(e)
+
+	st300, err := fakedevice.Start(fakedevice.Config{Model: "ST300", DeviceID: "04A316000301", Name: "TV", HTTPListen: "127.0.0.73:0", UPnPListen: "127.0.0.73:8091"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st300.Close()
+
+	var tv devices.State
+	e.must("POST", "/devices", map[string]string{"host": st300.HTTPAddr()}, &tv)
+
+	var st struct {
+		ID string `json:"id"`
+	}
+	e.must("POST", "/stations", map[string]string{"name": "Test FM", "stream_url": "http://example.invalid/test.mp3"}, &st)
+	e.must("POST", "/devices/"+a.DeviceID+"/play", api.PlayRequest{StationID: st.ID}, nil)
+	e.must("POST", "/devices/"+a.DeviceID+"/handoff", api.HandoffRequest{To: tv.DeviceID}, nil)
+
+	if p := st300.Snapshot().UPnPPlays; len(p) != 1 || p[0] != "http://hub.test:8000/stream/"+st.ID {
+		t.Fatalf("ST300 played %v", p)
+	}
+}

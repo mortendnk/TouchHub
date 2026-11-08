@@ -5,6 +5,7 @@ import { putDevice, sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
 import { Button, Card, Dialog, IconButton, StationLogo, run, toast } from "../ui";
 import { control } from "./NowPlaying";
+import { useIsAdmin } from "../session";
 
 export function presetArt(p: Preset) {
   return p.station_id ? stationArt(p.station_id) : p.station?.image_url;
@@ -14,6 +15,7 @@ export function Presets({ device }: { device: Device }) {
   const { t } = useT();
   const [menu, setMenu] = useState<number | null>(null);
   const [copying, setCopying] = useState(false);
+  const admin = useIsAdmin();
   const others = sortedDevices(useLive()).filter((d) => d.device_id !== device.device_id);
   const bySlot = new Map(device.presets.map((p) => [p.slot, p]));
   const playingSlot = device.presets.find(
@@ -24,6 +26,7 @@ export function Presets({ device }: { device: Device }) {
     <Card
       title={t("presets")}
       actions={
+        admin &&
         others.length > 0 &&
         device.presets.length > 0 && (
           <IconButton label={t("copyPresets")} onClick={() => setCopying(true)}>
@@ -46,7 +49,7 @@ export function Presets({ device }: { device: Device }) {
               <button
                 className="absolute inset-0 rounded-tile"
                 aria-label={`${t("presetPlay")} ${slot}${p ? ": " + p.name : ""}`}
-                onClick={() => (p ? control(device, `/presets/${slot}/play`) : setMenu(slot))}
+                onClick={() => (p ? control(device, `/presets/${slot}/play`) : admin && setMenu(slot))}
               />
               {p ? (
                 <StationLogo src={presetArt(p)} name={p.name} size={48} />
@@ -57,6 +60,7 @@ export function Presets({ device }: { device: Device }) {
                 <span className="num text-xs font-semibold text-muted">{slot}</span>
                 <p className={`truncate text-sm font-medium ${p ? "" : "text-muted"}`}>{p ? p.name : t("presetEmpty")}</p>
               </div>
+              {admin && (
               <IconButton
                 label={`${t("presetAssign")} ${slot}`}
                 className="absolute top-1/2 right-1.5 h-9! w-9! -translate-y-1/2 bg-transparent!"
@@ -64,6 +68,7 @@ export function Presets({ device }: { device: Device }) {
               >
                 <MoreHorizontal size={18} />
               </IconButton>
+              )}
             </div>
           );
         })}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Folder, FolderPlus, Music, Play, RefreshCw, SkipBack, SkipForward, Square, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Folder, FolderPlus, Music, Play, RefreshCw, Repeat, Repeat1, Search, Shuffle, SkipBack, SkipForward, Square, Trash2, Upload } from "lucide-react";
 import { del, get, post, type Device } from "../api";
-import { putDevice, sortedDevices, useLive } from "../live";
+import { putDevice, useSelected } from "../live";
+import { useIsAdmin } from "../session";
 import { useT } from "../i18n";
 import { Button, Card, Dialog, Empty, Field, IconButton, inputClass, run, toast } from "../ui";
 
@@ -22,16 +23,16 @@ interface Item {
 
 interface Queue {
   active: boolean;
+  shuffle: boolean;
+  repeat: "off" | "all" | "one";
   position: number;
   tracks: { id: string; title: string; artist?: string }[];
 }
 
 export function MusicPage() {
   const { t } = useT();
-  const live = useLive();
-  const devices = sortedDevices(live).filter((d) => d.online);
-  const [deviceId, setDeviceId] = useState("");
-  const device = live.devices[deviceId] ?? devices[0];
+  const admin = useIsAdmin();
+  const device = useSelected();
 
   // The TouchHub folder is always there; DLNA servers follow after the search.
   const [sources, setSources] = useState<Source[]>([{ id: "local", name: "TouchHub", kind: "local", writable: true }]);
@@ -41,10 +42,12 @@ export function MusicPage() {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [folderDialog, setFolderDialog] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   const current = path.length ? path[path.length - 1].id : "";
-  const src = sources.find((s) => s.id === source);
+  const found = sources.find((s) => s.id === source);
+  const src = found && { ...found, writable: found.writable && admin };
 
   const loadSources = (refresh = false) =>
     run(() => get<Source[]>(`/library/sources${refresh ? "?refresh=1" : ""}`)).then((s) => s && setSources(s));
@@ -75,7 +78,7 @@ export function MusicPage() {
     }
   };
 
-  const queueAction = async (action: "next" | "prev" | "stop") => {
+  const queueAction = async (action: string) => {
     if (!device) return;
     const next = await run(() => post<Device>(`/devices/${device.device_id}/queue`, { action }));
     if (next) putDevice(next);
@@ -108,6 +111,8 @@ export function MusicPage() {
   };
 
   const tracks = (items ?? []).filter((i) => !i.container);
+  const q = filter.trim().toLowerCase();
+  const shown = (items ?? []).filter((i) => !q || `${i.title} ${i.artist ?? ""} ${i.album ?? ""}`.toLowerCase().includes(q));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
@@ -165,13 +170,19 @@ export function MusicPage() {
           )}
         </div>
 
+        {(items?.length ?? 0) > 8 && (
+          <label className="mb-3 flex items-center gap-2 rounded-tile border border-line bg-bg px-3">
+            <Search size={16} className="text-muted" />
+            <input className="min-h-10 flex-1 bg-transparent text-sm outline-none" placeholder={t("filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          </label>
+        )}
         {items === null ? (
           <Empty>{t("connecting")}</Empty>
         ) : items.length === 0 ? (
           <Empty>{src?.writable ? t("libraryEmptyLocal") : t("libraryEmpty")}</Empty>
         ) : (
           <ul className="flex flex-col">
-            {items.map((it) => (
+            {shown.map((it) => (
               <li key={it.id} className="flex items-center gap-2 border-b border-line last:border-0">
                 <button
                   className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-1 text-left hover:bg-surface2 disabled:opacity-50"
@@ -198,17 +209,8 @@ export function MusicPage() {
 
       <div className="flex flex-col gap-4">
         <Card title={t("playOn")}>
-          {devices.length === 0 ? (
-            <Empty>{t("noDevices")}</Empty>
-          ) : (
-            <select className={inputClass} value={device?.device_id ?? ""} onChange={(e) => setDeviceId(e.target.value)} aria-label={t("playOn")}>
-              {devices.map((d) => (
-                <option key={d.device_id} value={d.device_id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <p className="text-sm">{device ? device.name : t("noDevices")}</p>
+          <p className="mt-1 text-xs text-muted">{t("playOnHint")}</p>
         </Card>
 
         <Card title={t("queue")}>
@@ -225,6 +227,16 @@ export function MusicPage() {
                 </IconButton>
                 <IconButton label={t("queueStop")} onClick={() => queueAction("stop")}>
                   <Square size={18} />
+                </IconButton>
+                <IconButton label={t("shuffle")} active={queue.shuffle} onClick={() => queueAction(queue.shuffle ? "shuffle_off" : "shuffle_on")}>
+                  <Shuffle size={18} />
+                </IconButton>
+                <IconButton
+                  label={`${t("repeat")}: ${queue.repeat}`}
+                  active={queue.repeat !== "off"}
+                  onClick={() => queueAction(queue.repeat === "off" ? "repeat_all" : queue.repeat === "all" ? "repeat_one" : "repeat_off")}
+                >
+                  {queue.repeat === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}
                 </IconButton>
               </div>
               <ol className="flex max-h-96 flex-col gap-1 overflow-y-auto text-sm">

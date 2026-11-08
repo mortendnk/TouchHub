@@ -90,7 +90,7 @@ class ScenesViewModel @Inject constructor(val repo: SpeakerRepository, private v
 
     /** Alarm: plays a preset at a time of day (server timers). */
     fun createAlarm(deviceId: String, time: String, days: List<Int>, preset: Int, volume: Int) = messages.run {
-        api().createTimer(Timer(kind = "alarm", deviceId = deviceId, time = time, days = days, preset = preset, volume = volume))
+        api().createTimer(Timer(kind = "alarm", deviceId = deviceId, time = time, days = days, preset = preset, volume = volume, fade = 5))
         load()
     }
 

@@ -1,22 +1,27 @@
 import { Speaker } from "lucide-react";
 import type { Device } from "../api";
-import { sortedDevices, useLive } from "../live";
+import { useEffect } from "react";
+import { selectDevice, sortedDevices, useLive, useSelected } from "../live";
 import { useT } from "../i18n";
+import { navigate, useIsAdmin } from "../session";
 import { Button, Empty } from "../ui";
-import { Groups } from "./Groups";
 import { NowPlaying, sourceLabel } from "./NowPlaying";
 import { Presets } from "./Presets";
 import { Radio } from "./Radio";
-import { Scenes } from "./Scenes";
-import { Soundbar } from "./Soundbar";
-import { Timers } from "./Timers";
-import { BluetoothCard, Recents, SpeakerSettings, StereoCard } from "./Speaker";
+import { Recents } from "./Speaker";
 
-export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigate: (to: string) => void }) {
+// "Hören": one speaker at a time, everything needed to listen.
+export function ControlPage({ deviceId }: { deviceId?: string }) {
   const { t } = useT();
   const live = useLive();
+  const admin = useIsAdmin();
   const devices = sortedDevices(live);
-  const current = (deviceId && live.devices[deviceId]) || devices.find((d) => d.online) || devices[0];
+
+  useEffect(() => {
+    if (deviceId && live.devices[deviceId]) selectDevice(deviceId);
+  }, [deviceId, Boolean(deviceId && live.devices[deviceId])]);
+
+  const current = useSelected();
 
   if (devices.length === 0) {
     return (
@@ -25,9 +30,11 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
           <span className="block font-medium text-text">{t("noDevices")}</span>
           <span className="mt-1 block">{t("noDevicesHint")}</span>
         </Empty>
-        <Button className="mt-4" variant="primary" onClick={() => navigate("/manage")}>
-          {t("manage")}
-        </Button>
+        {admin && (
+          <Button className="mt-4" variant="primary" onClick={() => navigate("/manage")}>
+            {t("manage")}
+          </Button>
+        )}
       </div>
     );
   }
@@ -38,7 +45,7 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
         <ul className="flex gap-2 lg:flex-col">
           {devices.map((d) => (
             <li key={d.device_id}>
-              <DeviceChip d={d} active={d.device_id === current?.device_id} onClick={() => navigate(`/control/${d.device_id}`)} />
+              <DeviceChip d={d} active={d.device_id === current?.device_id} onClick={() => { selectDevice(d.device_id); navigate(`/control/${d.device_id}`); }} />
             </li>
           ))}
         </ul>
@@ -48,18 +55,11 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
         <div className="grid min-w-0 gap-4 xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             <NowPlaying device={current} />
-            <Soundbar device={current} />
             <Presets device={current} />
-            <Recents device={current} />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <Radio device={current} />
-            <Scenes />
-            <Timers device={current} />
-            <Groups device={current} />
-            <StereoCard device={current} />
-            <BluetoothCard device={current} />
-            <SpeakerSettings device={current} />
+            <Recents device={current} />
           </div>
         </div>
       )}

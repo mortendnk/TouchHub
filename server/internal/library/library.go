@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -156,7 +157,16 @@ type QueueState struct {
 	Active   bool    `json:"active"`
 	Position int     `json:"position"`
 	Tracks   []Track `json:"tracks"`
+	Shuffle  bool    `json:"shuffle"`
+	Repeat   string  `json:"repeat"` // off, all, one
 }
+
+// Repeat modes.
+const (
+	RepeatOff = "off"
+	RepeatAll = "all"
+	RepeatOne = "one"
+)
 
 // Player plays queues on speakers: one track over UPnP, and when the
 // speaker reports the track as finished, the next one.
@@ -171,12 +181,15 @@ type Player struct {
 }
 
 type queue struct {
-	end     devices.EndWatch
-	tracks  []Track
-	pos     int
-	cancel  context.CancelFunc
-	started time.Time
-	seen    bool // the current track was reported as playing
+	shuffle  bool
+	repeat   string
+	original []Track // order before shuffling
+	end      devices.EndWatch
+	tracks   []Track
+	pos      int
+	cancel   context.CancelFunc
+	started  time.Time
+	seen     bool // the current track was reported as playing
 }
 
 func (p *Player) log() *slog.Logger {
@@ -255,6 +268,10 @@ func (p *Player) Skip(ctx context.Context, deviceID string, delta int) error {
 		next = 0
 	}
 
+	if next >= len(q.tracks) && q.repeat == RepeatAll {
+		next = 0
+	}
+
 	if next >= len(q.tracks) {
 		p.mu.Unlock()
 		p.Stop(deviceID)
@@ -299,7 +316,7 @@ func (p *Player) State(deviceID string) QueueState {
 		return QueueState{Tracks: []Track{}}
 	}
 
-	return QueueState{Active: true, Position: q.pos, Tracks: q.tracks}
+	return QueueState{Active: true, Position: q.pos, Tracks: q.tracks, Shuffle: q.shuffle, Repeat: q.repeatMode()}
 }
 
 func (p *Player) watch(ctx context.Context, deviceID string, q *queue) {
@@ -350,7 +367,15 @@ func (p *Player) watch(ctx context.Context, deviceID string, q *queue) {
 				p.mu.Unlock()
 			}
 		case ours && (seen || !grace):
-			if err := p.Skip(ctx, deviceID, 1); err != nil {
+			step := 1
+
+			p.mu.Lock()
+			if q.repeat == RepeatOne {
+				step = 0 // the same track again
+			}
+			p.mu.Unlock()
+
+			if err := p.Skip(ctx, deviceID, step); err != nil {
 				p.log().Warn("queue: next track failed", "device", deviceID, "err", err)
 			}
 
@@ -367,4 +392,94 @@ func (q *queue) endedLocked(p *Player, np *models.NowPlaying) bool {
 	defer p.mu.Unlock()
 
 	return q.end.Ended(np)
+}
+
+func (q *queue) repeatMode() string {
+	if q.repeat == "" {
+		return RepeatOff
+	}
+
+	return q.repeat
+}
+
+// SetShuffle mixes the tracks after the current one (or restores the
+// original order).
+func (p *Player) SetShuffle(deviceID string, on bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	q, ok := p.queues[deviceID]
+	if !ok {
+		return ErrNotFound
+	}
+
+	if on == q.shuffle {
+		return nil
+	}
+
+	cur := q.tracks[q.pos]
+	rest := slices.Clone(q.tracks)
+
+	if on {
+		q.original = slices.Clone(q.tracks)
+		rest = slices.Delete(rest, q.pos, q.pos+1)
+		rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
+		q.tracks = append([]Track{cur}, rest...)
+		q.pos = 0
+	} else if q.original != nil {
+		q.tracks = q.original
+		q.pos = max(0, slices.IndexFunc(q.tracks, func(t Track) bool { return t.ID == cur.ID && t.Source == cur.Source }))
+	}
+
+	q.shuffle = on
+
+	return nil
+}
+
+// SetRepeat sets off, all or one.
+func (p *Player) SetRepeat(deviceID, mode string) error {
+	if mode != RepeatOff && mode != RepeatAll && mode != RepeatOne {
+		return fmt.Errorf("%w: repeat must be off, all or one", ErrInvalid)
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	q, ok := p.queues[deviceID]
+	if !ok {
+		return ErrNotFound
+	}
+
+	q.repeat = mode
+
+	return nil
+}
+
+// Move hands the queue of one speaker over to another, at the same track.
+func (p *Player) Move(ctx context.Context, from, to string) error {
+	p.mu.Lock()
+	q, ok := p.queues[from]
+	p.mu.Unlock()
+
+	if !ok {
+		return ErrNotFound
+	}
+
+	p.mu.Lock()
+	tracks, pos, shuffle, repeat := slices.Clone(q.tracks), q.pos, q.shuffle, q.repeat
+	p.mu.Unlock()
+
+	p.Stop(from)
+
+	if err := p.Play(ctx, to, tracks, pos); err != nil {
+		return err
+	}
+
+	p.mu.Lock()
+	if nq, ok := p.queues[to]; ok {
+		nq.shuffle, nq.repeat = shuffle, repeat
+	}
+	p.mu.Unlock()
+
+	return nil
 }

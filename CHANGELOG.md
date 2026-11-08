@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 10: household access, reorganized UI, more functions
+- Household access: on the home network everybody can listen and operate without login; configuration stays with the admin. Guest networks and requests through a reverse proxy need the login. Configurable under Verwalten > Zugang.
+- Web UI reorganized: Hören, Musik, Räume, Verwalten (tabs), speaker settings on their own page behind the gear icon, player bar with volume on every page (also in Musik).
+- Volume per speaker in groups and zones, shuffle and repeat for the music queue, move playback to another speaker (also radio to speakers without internet radio source), filter in the music folder.
+- Gentle alarms (fade in) and sleep timers that fade out; start volume per speaker when switched on at the device.
+- Outgoing webhooks for power, source, track, volume and online changes, with a test button.
+- Android 0.10.0: move playback, shuffle and repeat, start volume, gentle alarms.
+- Research of the Bose app, the local API and community projects recorded in D45.
+
 ### Finalization
 - CI builds the Docker image and starts it once (health check) on every push.
 - SECURITY.md for the public repository; README Docker steps.

@@ -93,6 +93,17 @@ func libraryCommands() []*cli.Command {
 			},
 		},
 		{
+			Name: "handoff", Usage: "move what a speaker plays to another one (the first switches off)", ArgsUsage: "<from> <to>", Flags: apiFlags(),
+			Action: func(c *cli.Context) error {
+				to, err := resolveDevice(c, c.Args().Get(1))
+				if err != nil {
+					return err
+				}
+
+				return deviceAction(c, http.MethodPost, "/handoff", api.HandoffRequest{To: to.DeviceID})
+			},
+		},
+		{
 			Name: "announce", Usage: "gong (or --url) on several or all speakers; each returns to what it played",
 			ArgsUsage: "[device]...",
 			Flags:     append(apiFlags(), &cli.StringFlag{Name: "url"}, &cli.IntFlag{Name: "volume"}, &cli.StringFlag{Name: "message"}),

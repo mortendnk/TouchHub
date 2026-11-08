@@ -65,6 +65,7 @@ export interface Settings {
   bluetooth?: { mac?: string; ready: boolean; active: boolean };
   network?: { ssid?: string; signal?: string; frequency_mhz?: number; ip?: string; mac?: string };
   components: { category: string; version?: string; serial?: string }[];
+  start_volume?: number;
 }
 
 export interface RecentItem {
@@ -220,6 +221,7 @@ export interface Health {
 export interface AuthStatus {
   setup_required: boolean;
   authenticated: boolean;
+  role?: "admin" | "household" | "";
   version: string;
 }
 

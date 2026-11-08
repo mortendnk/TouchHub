@@ -1,8 +1,10 @@
 package api_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -256,5 +258,116 @@ func TestPlayPauseToggles(t *testing.T) {
 
 	if got := e.dev1.Snapshot().PlayStatus; got != "PLAY_STATE" {
 		t.Fatalf("after PLAY_PAUSE while paused: %s", got)
+	}
+}
+
+func TestHouseholdAccess(t *testing.T) {
+	e := newEnv(t)
+	d, _ := addBoth(e)
+	none := map[string]string{}
+
+	// Turn household access on for loopback.
+	var acc api.AccessState
+	e.must("PUT", "/system/access", api.AccessSettings{Household: true, Networks: []string{"127.0.0.0/8"}}, &acc)
+
+	if !acc.Household || len(acc.Active) != 1 {
+		t.Fatalf("access = %+v", acc)
+	}
+
+	var status api.AuthStatus
+	e.doWith(e.client, none, "GET", "/auth/status", nil, &status)
+
+	if !status.Authenticated || status.Role != "household" {
+		t.Fatalf("status = %+v", status)
+	}
+
+	// Listening and operating work without login ...
+	if code := e.doWith(e.client, none, "GET", "/devices", nil, nil); code != http.StatusOK {
+		t.Fatalf("devices: %d", code)
+	}
+
+	if code := e.doWith(e.client, none, "POST", "/devices/"+d.DeviceID+"/volume", map[string]int{"level": 12}, nil); code != http.StatusOK {
+		t.Fatalf("volume: %d", code)
+	}
+
+	// ... configuration does not.
+	for _, c := range []struct{ method, path string }{
+		{"PUT", "/devices/" + d.DeviceID + "/presets/1"},
+		{"POST", "/devices/" + d.DeviceID + "/factory-reset"},
+		{"GET", "/system/logs"},
+		{"PUT", "/system/access"},
+		{"POST", "/library/upload"},
+	} {
+		if code := e.doWith(e.client, none, c.method, c.path, map[string]string{}, nil); code != http.StatusForbidden {
+			t.Errorf("%s %s without login: %d, want 403", c.method, c.path, code)
+		}
+	}
+
+	if code := e.doWith(e.client, none, "POST", "/devices/"+d.DeviceID+"/bluetooth", api.BluetoothRequest{Action: "clear"}, nil); code != http.StatusForbidden {
+		t.Errorf("bluetooth clear: %d", code)
+	}
+
+	// A wrong key is refused, not treated as household.
+	if code := e.doWith(e.client, map[string]string{"X-API-Key": "th_wrong"}, "GET", "/devices", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("wrong key: %d", code)
+	}
+
+	// Through a reverse proxy the client could be anywhere: login required.
+	if code := e.doWith(e.client, map[string]string{"X-Forwarded-For": "203.0.113.9"}, "GET", "/devices", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("proxied request: %d", code)
+	}
+
+	// Outside the trusted networks (guest Wi-Fi) as well.
+	e.must("PUT", "/system/access", api.AccessSettings{Household: true, Networks: []string{"192.168.179.0/24"}}, &acc)
+
+	if code := e.doWith(e.client, none, "GET", "/devices", nil, nil); code != http.StatusUnauthorized {
+		t.Errorf("guest network: %d", code)
+	}
+
+	if code := e.do("PUT", "/system/access", api.AccessSettings{Household: true, Networks: []string{"0.0.0.0/0"}}, nil); code != http.StatusBadRequest {
+		t.Errorf("open to all: %d", code)
+	}
+}
+
+func TestStartVolumeAndWebhooks(t *testing.T) {
+	e := newEnv(t)
+	d, _ := addBoth(e)
+	id := "/devices/" + d.DeviceID
+
+	sv := 15
+	var s devices.Settings
+	e.must("PATCH", id+"/settings", api.SettingsRequest{StartVolume: &sv}, &s)
+
+	if s.StartVolume != 15 {
+		t.Fatalf("start volume = %d", s.StartVolume)
+	}
+
+	// Webhooks: a receiver records what arrives.
+	got := make(chan string, 10)
+	recv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p struct {
+			Event string `json:"event"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		got <- p.Event
+	}))
+	defer recv.Close()
+
+	if code := e.do("PUT", "/system/webhooks", map[string]any{"webhooks": []map[string]any{{"url": "ftp://x"}}}, nil); code != http.StatusBadRequest {
+		t.Fatalf("ftp webhook: %d", code)
+	}
+
+	e.must("PUT", "/system/webhooks", map[string]any{"webhooks": []map[string]any{{"url": recv.URL, "events": []string{"power.on"}}}}, nil)
+
+	var res map[string]int
+	e.must("POST", "/system/webhooks/test", nil, &res)
+
+	select {
+	case ev := <-got:
+		if ev != "test" || res["sent"] != 1 {
+			t.Fatalf("test webhook: %s %v", ev, res)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("test webhook not received")
 	}
 }
