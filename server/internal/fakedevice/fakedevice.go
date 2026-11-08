@@ -176,7 +176,10 @@ type Device struct {
 	httpSrv, wsSrv, upnpSrv *http.Server
 	listeners               []net.Listener
 	telnet                  *telnetServer
-	ssh                     *sshServer
+	// sshMu guards ssh and serializes Reboot: a "reboot" over SSH runs in
+	// its own goroutine and may overlap a reboot triggered by a test.
+	sshMu sync.Mutex
+	ssh   *sshServer
 	mdns                    interface{ Shutdown() error }
 
 	usbSSHListen string
@@ -346,9 +349,11 @@ func (d *Device) Close() {
 			d.telnet.stop()
 		}
 
+		d.sshMu.Lock()
 		if d.ssh != nil {
 			d.ssh.stop()
 		}
+		d.sshMu.Unlock()
 
 		d.wg.Wait()
 	})
@@ -382,6 +387,9 @@ func (d *Device) TelnetAddr() string {
 
 // SSHAddr is host:port of the SSH server, empty when disabled.
 func (d *Device) SSHAddr() string {
+	d.sshMu.Lock()
+	defer d.sshMu.Unlock()
+
 	if d.ssh == nil {
 		return ""
 	}
@@ -441,6 +449,9 @@ func (d *Device) Update(fn func(*State)) {
 // configuration, WebSocket clients are disconnected and the device comes
 // back in standby.
 func (d *Device) Reboot() {
+	d.sshMu.Lock()
+	defer d.sshMu.Unlock()
+
 	d.mu.Lock()
 	if d.state.EnvLayer != nil {
 		d.state.Runtime = *d.state.EnvLayer
