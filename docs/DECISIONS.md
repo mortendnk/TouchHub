@@ -1,6 +1,6 @@
 # Decisions
 
-Decisions taken during implementation that the project brief left open. Newest last.
+Decisions taken during implementation that the original project brief (removed after completion, see git history) left open. Newest last.
 
 ## D1: Go module path `github.com/mortendnk/touchhub/server`
 The brief uses `<owner>` as a placeholder. The repository is `github.com/mortendnk/touchhub` (the stand-in `mdegn` was replaced in phase 3).

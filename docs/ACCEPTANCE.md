@@ -1,6 +1,6 @@
 # Acceptance checklist
 
-Status of every Definition of Done from the project brief, checked against the real installation (Proxmox LXC 109
+Status of every Definition of Done from the original project brief (removed after completion, it is in the git history), checked against the real installation (Proxmox LXC 109
 at 192.168.178.109, SoundTouch 20 "Esszimmer" 192.168.178.88, SoundTouch 300 "Wohnzimmer" 192.168.178.26) and the
 simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = not applicable yet.
 

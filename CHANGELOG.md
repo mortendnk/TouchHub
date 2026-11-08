@@ -5,6 +5,7 @@
 ### Finalization
 - CI builds the Docker image and starts it once (health check) on every push.
 - SECURITY.md for the public repository; README Docker steps.
+- PROJECT_BRIEF.md removed: all phases are done; the brief stays in the git history.
 - Acceptance: queue, recently played with TuneIn and the app's music tab confirmed by the owner on LXC 109.
 
 ### Phase 9: the rest of the Bose app
