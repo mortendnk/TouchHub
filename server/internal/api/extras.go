@@ -694,6 +694,10 @@ func (s *Server) moveTo(ctx context.Context, id string, from devices.State, toID
 		_ = tc.SetVolume(s.safeVolume(ctx, to, from.Volume.Level))
 	}
 
+	if err := s.movable(id, from); err != nil {
+		return err
+	}
+
 	if s.Player.Active(id) {
 		if err := s.Player.Move(ctx, id, to.DeviceID); err != nil {
 			return err
@@ -702,15 +706,6 @@ func (s *Server) moveTo(ctx context.Context, id string, from devices.State, toID
 		np, err := fc.GetNowPlaying()
 		if err != nil {
 			return err
-		}
-
-		switch {
-		case np.Source == "STANDBY":
-			return fmt.Errorf("%w: %s plays nothing", errBadRequest, from.Name)
-		case np.Source == "AUX" || np.Source == "BLUETOOTH" || np.Source == "PRODUCT":
-			return fmt.Errorf("%w: an input of %s cannot move to another speaker (play it on both instead)", errBadRequest, from.Name)
-		case np.ContentItem == nil || np.ContentItem.Location == "":
-			return fmt.Errorf("%w: this source cannot be moved", errBadRequest)
 		}
 
 		// Speakers without internet radio source play the stream proxy
@@ -736,6 +731,38 @@ func (s *Server) moveTo(ctx context.Context, id string, from devices.State, toID
 	}
 
 	s.Devices.Refresh(to.DeviceID)
+
+	return nil
+}
+
+// errNotMovable: the speaker plays an input (TV, AUX, Bluetooth) or a
+// source without a location, which only it can send.
+var errNotMovable = errors.New("cannot move")
+
+// movable reports whether what speaker id plays can be played elsewhere.
+func (s *Server) movable(id string, st devices.State) error {
+	if s.Player.Active(id) {
+		return nil
+	}
+
+	c, err := s.Devices.Client(id)
+	if err != nil {
+		return err
+	}
+
+	np, err := c.GetNowPlaying()
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case np.Source == "STANDBY":
+		return fmt.Errorf("%w: %s plays nothing", errBadRequest, st.Name)
+	case np.Source == "AUX" || np.Source == "BLUETOOTH" || np.Source == "PRODUCT":
+		return fmt.Errorf("%w: %w: an input of %s cannot move to another speaker (play it on both instead)", errBadRequest, errNotMovable, st.Name)
+	case np.ContentItem == nil || np.ContentItem.Location == "":
+		return fmt.Errorf("%w: %w: this source cannot be moved", errBadRequest, errNotMovable)
+	}
 
 	return nil
 }
@@ -833,7 +860,13 @@ func (s *Server) setSpeakers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, members := s.zoneOf(master)
-	writeJSON(w, http.StatusOK, SpeakersResult{Master: master, DeviceIDs: append([]string{master}, members...)})
+
+	playing := members
+	if !s.Devices.Silent(master) {
+		playing = append([]string{master}, members...)
+	}
+
+	writeJSON(w, http.StatusOK, SpeakersResult{Master: master, DeviceIDs: playing})
 }
 
 func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (string, error) {
@@ -849,9 +882,25 @@ func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (s
 		return "", err
 	}
 
+	// The leading speaker leaves while it plays an input (TV, AUX,
+	// Bluetooth): only it can send that, so it keeps leading the zone and is
+	// turned down to 0 instead. Checked before anything changes.
+	silent := false
+
+	if !slices.Contains(want, master) {
+		err := s.movable(master, mst)
+
+		switch {
+		case errors.Is(err, errNotMovable):
+			silent = true
+		case err != nil:
+			return "", err
+		}
+	}
+
 	// The leading speaker leaves: end the zone, move the playback to the
 	// first speaker named and build the zone around that one.
-	if !slices.Contains(want, master) {
+	if !silent && !slices.Contains(want, master) {
 		for _, m := range members {
 			if err := mc.RemoveZoneSlave(master, m, s.hostOf(m)); err != nil {
 				return "", fmt.Errorf("remove %s: %w", m, err)
@@ -876,6 +925,10 @@ func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (s
 	}
 
 	var add, drop []string
+
+	if silent && !slices.ContainsFunc(want, func(d string) bool { return d != master }) {
+		return "", fmt.Errorf("%w: choose another speaker", errBadRequest)
+	}
 
 	for _, d := range want {
 		if d != master && !slices.Contains(members, d) {
@@ -923,6 +976,22 @@ func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (s
 
 		if err := mc.SetZone(req); err != nil {
 			return "", fmt.Errorf("setZone on %s: %w", mst.Name, err)
+		}
+	}
+
+	switch {
+	case silent:
+		if mst.Volume != nil && !s.Devices.Silent(master) {
+			s.Devices.SilenceLeader(master, mst.Volume.Level)
+		}
+
+		if err := mc.SetVolume(0); err != nil {
+			return "", err
+		}
+	case slices.Contains(want, master):
+		if level, ok := s.Devices.Unsilence(master); ok {
+			// The level it had before, within maximum and quiet hours.
+			_ = mc.SetVolume(s.Safety.Limit(ctx, master, nil, level))
 		}
 	}
 

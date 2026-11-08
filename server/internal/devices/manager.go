@@ -67,6 +67,9 @@ type ZoneState struct {
 	Role    string       `json:"role"` // standalone, master, member
 	Master  string       `json:"master,omitempty"`
 	Members []ZoneMember `json:"members,omitempty"`
+	// LeaderSilent: the leading speaker only sends (an input like TV or AUX
+	// that cannot move) and is turned down to 0; it is not listed as playing.
+	LeaderSilent bool `json:"leader_silent,omitempty"`
 }
 
 // State is everything clients need to render one device.
@@ -119,6 +122,9 @@ type Manager struct {
 	// NoClockSync stops setting the clock of speakers with a display. The
 	// Bose cloud used to do that; without it the clock drifts or stays unset.
 	NoClockSync bool
+
+	silentMu sync.Mutex
+	silent   map[string]int // silent zone leaders and their level before
 
 	mu      sync.RWMutex
 	devs    map[string]*managed
@@ -529,6 +535,7 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 
 	m.syncClock(id, md, c, profile)
 	m.applyStartVolume(ctx, id, md, c, wasStandby, next)
+	m.checkSilentLeader(id, c, &next)
 
 	md.mu.Lock()
 	s := &md.state
@@ -817,5 +824,62 @@ func (m *Manager) applyStartVolume(ctx context.Context, id string, md *managed, 
 
 	if err := c.SetVolume(want); err == nil {
 		m.log().Info("start volume", "device", id, "was", next.Volume.Level, "now", want)
+	}
+}
+
+// SilenceLeader marks a zone's leading speaker as only sending: the caller
+// turned it down to 0, level is the volume to give back later.
+func (m *Manager) SilenceLeader(id string, level int) {
+	m.silentMu.Lock()
+	defer m.silentMu.Unlock()
+
+	if m.silent == nil {
+		m.silent = map[string]int{}
+	}
+
+	if _, ok := m.silent[id]; !ok {
+		m.silent[id] = level
+	}
+}
+
+// Unsilence ends the silent state and returns the volume to give back.
+func (m *Manager) Unsilence(id string) (int, bool) {
+	m.silentMu.Lock()
+	defer m.silentMu.Unlock()
+
+	level, ok := m.silent[id]
+	delete(m.silent, id)
+
+	return level, ok
+}
+
+// Silent reports whether id is a silent zone leader.
+func (m *Manager) Silent(id string) bool {
+	m.silentMu.Lock()
+	defer m.silentMu.Unlock()
+
+	_, ok := m.silent[id]
+
+	return ok
+}
+
+// checkSilentLeader marks the zone of a silent leader and gives the volume
+// back once the zone has ended (dissolved, standby, other source).
+func (m *Manager) checkSilentLeader(id string, c interface{ SetVolume(int) error }, next *State) {
+	if !m.Silent(id) {
+		return
+	}
+
+	if next.Zone != nil && next.Zone.Role == "master" && len(next.Zone.Members) > 0 {
+		next.Zone.LeaderSilent = true
+		return
+	}
+
+	if level, ok := m.Unsilence(id); ok {
+		if err := c.SetVolume(level); err == nil && next.Volume != nil {
+			next.Volume.Level = level
+		}
+
+		m.log().Info("zone ended, volume of the former silent leader restored", "device", id, "level", level)
 	}
 }

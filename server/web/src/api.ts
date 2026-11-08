@@ -52,7 +52,7 @@ export interface Device {
   volume?: { level: number; muted: boolean };
   bass?: { level: number; min: number; max: number; default: number; available: boolean };
   presets: Preset[];
-  zone?: { role: "standalone" | "master" | "member"; master?: string; members?: { device_id: string; ip?: string }[] };
+  zone?: { role: "standalone" | "master" | "member"; master?: string; members?: { device_id: string; ip?: string }[]; leader_silent?: boolean };
   telnet_reachable: boolean;
   ssh_open: boolean;
   pro?: Pro;

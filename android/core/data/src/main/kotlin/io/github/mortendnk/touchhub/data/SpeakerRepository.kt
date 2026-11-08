@@ -316,7 +316,8 @@ class SpeakerRepository @Inject constructor(
             val z = d.zone ?: continue
             if (z.role != "master") continue
             val members = z.members.map { it.deviceId }.filter { it != d.deviceId }
-            if (d.deviceId == id || id in members) return listOf(d.deviceId) + members
+            // A silent leader only sends an input (TV, AUX) and is not listed.
+            if (d.deviceId == id || id in members) return if (z.leaderSilent) members else listOf(d.deviceId) + members
         }
         val own = all[id]?.zone
         if (own?.role == "member" && own.master != null) return listOf(own.master!!, id)
@@ -325,14 +326,16 @@ class SpeakerRepository @Inject constructor(
 
     /**
      * Lets exactly [ids] play what [id] plays: speakers join as a zone,
-     * leaving out the leading one moves the playback (server only).
-     * Returns the speaker that leads afterwards.
+     * leaving out the leading one moves the playback (server only; an input
+     * like TV stays on its speaker, which only sends at volume 0).
+     * Returns a speaker that plays afterwards, [id] if it still does.
      */
     suspend fun setSpeakers(id: String, ids: List<String>): String {
         val now = playSet(id)
         val c = client
         val master = if (c != null) {
-            c.api.speakers(id, io.github.mortendnk.touchhub.network.SpeakersRequest(ids)).master
+            val r = c.api.speakers(id, io.github.mortendnk.touchhub.network.SpeakersRequest(ids))
+            r.deviceIds.firstOrNull { it == id } ?: r.deviceIds.firstOrNull() ?: r.master
         } else {
             val lead = now.first()
             check(lead in ids) { NO_SERVER }

@@ -126,7 +126,7 @@ function SpeakerMenu({ d, devices }: { d: Device; devices: Device[] }) {
     const res = await run(() => post<{ master: string; device_ids: string[] }>(`/devices/${d.device_id}/speakers`, { device_ids: next }));
     setBusy(false);
     if (!res) return;
-    if (!res.device_ids.includes(d.device_id)) selectDevice(res.master);
+    if (!res.device_ids.includes(d.device_id)) selectDevice(res.device_ids[0] ?? res.master);
     toast(t("speakersDone"));
   };
 

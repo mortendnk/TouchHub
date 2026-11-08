@@ -432,3 +432,40 @@ func TestSpeakersJoinAndMove(t *testing.T) {
 		t.Fatalf("empty set: %d", code)
 	}
 }
+
+func TestSpeakersInputLeaderStaysSilent(t *testing.T) {
+	e := newEnv(t)
+	a, b := addBoth(e)
+	ida := "/devices/" + a.DeviceID
+
+	e.must("POST", ida+"/volume", map[string]int{"level": 25}, nil)
+	e.must("POST", ida+"/source", map[string]string{"source": "AUX", "source_account": "AUX"}, nil)
+	e.must("POST", ida+"/speakers", api.SpeakersRequest{DeviceIDs: []string{a.DeviceID, b.DeviceID}}, nil)
+
+	// Untick the first: AUX cannot move, so it keeps sending at volume 0.
+	var res api.SpeakersResult
+	e.must("POST", "/devices/"+b.DeviceID+"/speakers", api.SpeakersRequest{DeviceIDs: []string{b.DeviceID}}, &res)
+
+	if res.Master != a.DeviceID || len(res.DeviceIDs) != 1 || res.DeviceIDs[0] != b.DeviceID {
+		t.Fatalf("result = %+v", res)
+	}
+
+	snap := e.dev1.Snapshot()
+	if snap.Zone == nil || len(snap.Zone.Members) != 1 || snap.Volume != 0 || snap.Standby {
+		t.Fatalf("leader = zone %+v volume %d standby %v", snap.Zone, snap.Volume, snap.Standby)
+	}
+
+	var st devices.State
+	e.must("GET", ida, nil, &st)
+
+	if st.Zone == nil || !st.Zone.LeaderSilent {
+		t.Fatalf("zone state = %+v", st.Zone)
+	}
+
+	// Tick it again: its volume comes back.
+	e.must("POST", "/devices/"+b.DeviceID+"/speakers", api.SpeakersRequest{DeviceIDs: []string{b.DeviceID, a.DeviceID}}, nil)
+
+	if v := e.dev1.Snapshot().Volume; v != 25 {
+		t.Fatalf("volume after tick = %d", v)
+	}
+}

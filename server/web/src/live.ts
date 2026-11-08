@@ -138,7 +138,8 @@ export function playSet(s: Snapshot, id: string): string[] {
   for (const d of Object.values(s.devices)) {
     if (d.zone?.role !== "master") continue;
     const members = (d.zone.members ?? []).map((m) => m.device_id).filter((m) => m !== d.device_id);
-    if (d.device_id === id || members.includes(id)) return [d.device_id, ...members];
+    // A silent leader only sends an input (TV, AUX) and is not listed.
+    if (d.device_id === id || members.includes(id)) return d.zone.leader_silent ? members : [d.device_id, ...members];
   }
   const own = s.devices[id]?.zone;
   if (own?.role === "member" && own.master) return [own.master, id];

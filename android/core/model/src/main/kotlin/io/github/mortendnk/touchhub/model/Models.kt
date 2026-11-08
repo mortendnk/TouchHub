@@ -82,6 +82,7 @@ data class ZoneState(
     val role: String = "standalone",
     val master: String? = null,
     val members: List<ZoneMember> = emptyList(),
+    @SerialName("leader_silent") val leaderSilent: Boolean = false,
 )
 
 @Serializable
