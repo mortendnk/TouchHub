@@ -38,3 +38,39 @@ touchhubd serves HTTP (D21 in DECISIONS.md). Options:
 - The server address must not change: speakers keep the URL they were given. Reserve the LXC's IP address in the
   router (FRITZ!Box: Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die gleiche IPv4-Adresse").
 - `touchhub-cli system logs` shows stream proxy errors (unreachable stations, ffmpeg problems).
+
+## Proxmox shows "Systemd 252 detected. You may need to enable nesting."
+Harmless for TouchHub. The container is created with `nesting=0` on purpose (fewer privileges); touchhubd does not
+need nesting. If you want the warning gone: `pct set <ctid> --features nesting=1 && pct reboot <ctid>`.
+
+## Updating
+- Proxmox host: run the installer again (`CTID=<ctid>` to pick the container explicitly). Data, configuration,
+  API key and password are kept.
+- Inside the container: `touchhub-cli update` (latest release, checksum verified) or
+  `touchhub-cli update --bundle /root/touchhub-linux-amd64.tar.gz`.
+
+## Backups and restore
+touchhubd writes a tar.gz of its database, device backups and cloud mirror every night at 03:30 to
+`/var/lib/touchhub/system-backups` and keeps seven. Make one now with `touchhub-cli system backup` or in the web UI.
+To restore:
+
+```bash
+systemctl stop touchhubd
+runuser -u touchhub -- touchhub-cli system restore --yes /var/lib/touchhub/system-backups/touchhub-<time>.tar.gz
+systemctl start touchhubd
+```
+
+The previous database is kept as `touchhub.db.before-restore`. Copy the archives off the container regularly
+(for example with Proxmox's own container backup).
+
+## Forgotten web password
+On the server: `runuser -u touchhub -- touchhub-cli password --generate` prints a new one.
+
+## Monitoring
+Set `metrics: {enabled: true}` in `config.yaml` for a Prometheus endpoint at `/metrics` (API key as bearer token;
+`public: true` drops the key, only on trusted networks).
+
+## Volume limits
+`safety.max_volume` caps every volume set through TouchHub, `safety.max_volume_step` (default 20) limits how far a
+single command may raise it. Lowering is never limited. Every control action is logged with its sender
+(`touchhub-cli system logs`).

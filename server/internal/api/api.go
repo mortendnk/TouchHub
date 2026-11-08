@@ -54,6 +54,9 @@ type Server struct {
 	MaxVolume int
 	// MaxVolumeStep limits how far one request may raise the volume (0 = no limit).
 	MaxVolumeStep int
+	// Metrics enables /metrics; MetricsPublic serves it without API key.
+	Metrics       bool
+	MetricsPublic bool
 }
 
 func (s *Server) logger() *slog.Logger {
@@ -66,6 +69,10 @@ func (s *Server) logger() *slog.Logger {
 
 // Mount registers the routes.
 func (s *Server) Mount(r chi.Router) {
+	if s.Metrics {
+		r.Get("/metrics", s.metrics)
+	}
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// Public: the API description and the login flow.
 		r.Get("/openapi.yaml", s.openAPI)

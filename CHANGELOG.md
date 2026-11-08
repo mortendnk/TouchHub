@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 6: Deployment, documentation, hardening
+- Installer prints a first web password (`touchhub-cli password --generate --if-unset`), writes the host time zone and volume limits into the config, installs without recommended packages, verifies keyless sigstore signatures, picks the bundle for the host architecture.
+- `touchhub-cli update` installs a release (checksum verified) or a local bundle and restarts the service.
+- systemd unit without capabilities, UMask 0027, file limits.
+- Docker: distroless image with separate static ffmpeg, compose file with host networking.
+- Release workflow: linux amd64/arm64 bundles, checksums, sigstore signatures, Android APK, container image on ghcr.io.
+- Optional Prometheus `/metrics`; HTTP header and idle timeouts.
+- README quickstart, troubleshooting (updates, backups and restore, password, monitoring, nesting warning), migration lessons from the real ST20 and ST300.
+
 ### Phase 5: Android app
 - Kotlin/Compose app (`android/`) with direct mode (speakers' own API, SSDP/mDNS discovery, zones, UPnP playback) and server mode (live events), automatic fallback to direct control when the server is away.
 - Speakers, radio, scenes/groups/alarms and manage screens; onboarding by mDNS and QR code; Wi-Fi setup of new speakers; play files from the phone.

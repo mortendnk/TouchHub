@@ -50,13 +50,18 @@ else
   else
     base="https://github.com/$TOUCHHUB_REPO/releases/download/$TOUCHHUB_VERSION"
   fi
-  log "downloading release from $base"
-  curl -fsSL "$base/touchhub-linux-amd64.tar.gz" -o "$WORK/bundle.tar.gz"
-  curl -fsSL "$base/touchhub-linux-amd64.tar.gz.sha256" -o "$WORK/bundle.sha256"
+  arch="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+  asset="touchhub-linux-$arch.tar.gz"
+  log "downloading $asset from $base"
+  curl -fsSL "$base/$asset" -o "$WORK/bundle.tar.gz"
+  curl -fsSL "$base/$asset.sha256" -o "$WORK/bundle.sha256"
   (cd "$WORK" && awk '{print $1"  bundle.tar.gz"}' bundle.sha256 | sha256sum -c -) || fail "checksum mismatch"
-  if command -v cosign >/dev/null && curl -fsSL "$base/touchhub-linux-amd64.tar.gz.sig" -o "$WORK/bundle.sig" 2>/dev/null; then
-    curl -fsSL "$base/cosign.pub" -o "$WORK/cosign.pub"
-    cosign verify-blob --key "$WORK/cosign.pub" --signature "$WORK/bundle.sig" "$WORK/bundle.tar.gz" || fail "signature check failed"
+  # Releases are signed keyless by the GitHub release workflow (sigstore).
+  if command -v cosign >/dev/null && curl -fsSL "$base/$asset.sigstore.json" -o "$WORK/bundle.sigstore.json" 2>/dev/null; then
+    cosign verify-blob --bundle "$WORK/bundle.sigstore.json" \
+      --certificate-identity-regexp "^https://github.com/$TOUCHHUB_REPO/" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      "$WORK/bundle.tar.gz" || fail "signature check failed"
     log "signature ok"
   fi
 fi
@@ -119,7 +124,7 @@ log "container IP: $ip"
 # --- 4. Packages, user, files ----------------------------------------------
 if [[ -z "$existing" ]]; then
   log "installing ffmpeg and avahi (this takes a minute)"
-  pct exec "$CTID" -- bash -c "export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 LANG=C.UTF-8; apt-get update -qq && apt-get install -y -qq ffmpeg avahi-daemon ca-certificates curl >/dev/null"
+  pct exec "$CTID" -- bash -c "export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 LANG=C.UTF-8; apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg avahi-daemon ca-certificates curl >/dev/null"
   pct exec "$CTID" -- bash -c "id touchhub >/dev/null 2>&1 || useradd --system --home /var/lib/touchhub --shell /usr/sbin/nologin touchhub"
 fi
 
@@ -140,13 +145,22 @@ Group=touchhub
 ExecStart=/usr/local/bin/touchhubd -config /etc/touchhub/config.yaml
 Restart=on-failure
 RestartSec=3
+UMask=0027
+LimitNOFILE=65536
+# No capabilities at all: port 8000 needs none.
+CapabilityBoundingSet=
+AmbientCapabilities=
 NoNewPrivileges=yes
+# Namespace based hardening (ProtectSystem, PrivateTmp, ...) is left out on
+# purpose: it fails with status 226/NAMESPACE in unprivileged LXC containers
+# without nesting (D16). The unprivileged container is the sandbox.
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 pct push "$CTID" "$WORK/touchhubd.service" /etc/systemd/system/touchhubd.service
 
+host_tz="$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo UTC)"
 if ! pct exec "$CTID" -- test -f /etc/touchhub/config.yaml; then
   cat > "$WORK/config.yaml" <<CFG
 # TouchHub configuration. public_url is the address speakers are given
@@ -161,10 +175,19 @@ swupdate:
   firmware_dir: /var/lib/touchhub/firmware
 media:
   ffmpeg: /usr/bin/ffmpeg
+# Alarms and the nightly backup (03:30) use this time zone.
+time_zone: "$host_tz"
+# Volume limits for every client (web UI, app, API).
+safety:
+  max_volume: 100
+  max_volume_step: 20
 CFG
   pct exec "$CTID" -- mkdir -p /etc/touchhub
   pct push "$CTID" "$WORK/config.yaml" /etc/touchhub/config.yaml --perms 0644
 fi
+
+# Older installations: add the time zone so alarms do not run in UTC.
+pct exec "$CTID" -- bash -c "grep -q '^time_zone:' /etc/touchhub/config.yaml || printf '\ntime_zone: \"%s\"\n' '$host_tz' >> /etc/touchhub/config.yaml"
 
 cat > "$WORK/touchhub.service.xml" <<AVAHI
 <?xml version="1.0" standalone='no'?>
@@ -197,6 +220,8 @@ fi
 
 version="$(pct exec "$CTID" -- /usr/local/bin/touchhubd -version)"
 apikey="$(pct exec "$CTID" -- runuser -u touchhub -- /usr/local/bin/touchhub-cli apikey)"
+# First admin password for the web UI; an existing one is never replaced.
+password="$(pct exec "$CTID" -- runuser -u touchhub -- /usr/local/bin/touchhub-cli password --generate --if-unset)"
 cli="pct exec $CTID -- runuser -u touchhub -- /usr/local/bin/touchhub-cli"
 cat <<DONE
 
@@ -206,6 +231,7 @@ cat <<DONE
     URL       : http://$ip:$PORT
     mDNS      : $CT_HOSTNAME.local, service _touchhub._tcp
     API key   : $apikey
+    Web login : $password
 
   Recommended: reserve $ip for this container in your router (FRITZ!Box:
   Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die gleiche IPv4-Adresse").

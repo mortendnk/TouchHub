@@ -58,7 +58,13 @@ func run() error {
 		return err
 	}
 
-	srv := &http.Server{Addr: cfg.Listen, Handler: a.Router(), ReadHeaderTimeout: 10 * time.Second}
+	// No Read/WriteTimeout: streams and the events WebSocket are long-lived
+	// (a read deadline would also stick to hijacked WebSocket connections).
+	srv := &http.Server{
+		Addr: cfg.Listen, Handler: a.Router(),
+		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute,
+		MaxHeaderBytes: 64 << 10,
+	}
 
 	go func() {
 		<-ctx.Done()

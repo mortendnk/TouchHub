@@ -20,7 +20,7 @@ The layout is identical to gesellix AfterTouch, so speakers can move between the
    - **SSH**: `SoundTouchSdkPrivateCfg.xml` is copied to `.original` once, the four elements are replaced (all other bytes untouched), the file is read back. If telnet is also reachable the runtime layer is re-synced, because an envswitch layer overrides the XML at boot.
    - **USB**: neither is reachable. The run stops with `needs_usb` and the stick steps (see below). After the stick is in and the speaker was power cycled, the same command continues via SSH.
 5. **Reboot** and wait (up to 3 minutes).
-6. **Verify** on five axes: `urls` (margeURL points at TouchHub), `pairing` (account ID present, set via HTTP `/setMargeAccount` or telnet `envswitch accountid set` if missing), `presets` (foreign and Bose orion radio presets re-pointed at TouchHub), `radio` (preset 1 is played; an empty slot 1 gets a test station, existing presets are never overwritten for the test; the speaker returns to standby afterwards), `zone`.
+6. **Verify** on five axes: `urls` (margeURL points at TouchHub), `pairing` (the speaker must carry TouchHub's own account ID; a missing or foreign one, for example the old Bose account, is replaced via HTTP `/setMargeAccount` or telnet `envswitch accountid set`, then the migration waits for the speaker to load the account before it writes presets, see D26), `presets` (foreign and Bose orion radio presets re-pointed at TouchHub), `radio` (preset 1 is played; an empty slot 1 gets a test station, existing presets are never overwritten for the test; the speaker returns to standby afterwards), `zone`.
 
 Running the migration again is safe: an already migrated speaker is only re-verified.
 
@@ -31,6 +31,7 @@ touchhub-cli migrate start 192.168.178.88          # asks for confirmation
 touchhub-cli migrate verify 192.168.178.88
 touchhub-cli migrate revert 192.168.178.88 --to backup --restore-presets
 touchhub-cli migrate revert 192.168.178.88 --to bose
+touchhub-cli migrate presets 192.168.178.26         # restore presets of the pre-migration backup, radio via TouchHub
 touchhub-cli backup list F45EAB000020
 touchhub-cli usb prepare E:                        # Windows, or /dev/sdX on Linux (--ext2 available)
 ```
@@ -46,3 +47,8 @@ Presets that point at community servers (`soundploy.gmuth.de`, other orion style
 
 ## DNS redirection
 Pointing `*.bose.com` at TouchHub via DNS works without SSH or telnet, but HTTPS hosts fail on certificates. It is a documented emergency option only and not part of the wizard.
+
+## Lessons from the real speakers
+- **ST20** (already on a community server): telnet migration, foreign presets re-pointed, preset 1 played after about 3 s of buffering.
+- **ST300** (still on the Bose cloud): right after the reboot `/info` still showed the Bose account; a little later the speaker dropped it and lacked `LOCAL_INTERNET_RADIO`. After pairing with TouchHub's account the radio sources appeared, but the speaker loaded an empty preset list from the new account. `migrate presets` restored them from the backup. The migration now pairs first, waits, and only then writes presets.
+- Before migration a speaker without `LOCAL_INTERNET_RADIO` can still play TouchHub stations through UPnP (the web UI does this automatically); presets need the migration.

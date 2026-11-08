@@ -1,0 +1,69 @@
+# Acceptance checklist
+
+Status of every Definition of Done from the project brief, checked against the real installation (Proxmox LXC 109
+at 192.168.178.109, SoundTouch 20 "Esszimmer" 192.168.178.88, SoundTouch 300 "Wohnzimmer" 192.168.178.26) and the
+simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = not applicable yet.
+
+## Phase 1: Foundation
+| Check | How | Status |
+|---|---|---|
+| Repo layout, Makefile, CI workflow | `server/`, `android/`, `deploy/`, `docs/`, `.github/workflows` | ✅ |
+| Fake device: XML 8090, gabbo WS 8080, UPnP 8091, telnet 17000 (open/closed/unsupported), SSH, profiles ST10/20/30/300 | `internal/fakedevice` tests | ✅ |
+| `touchhub-cli discover` finds the real speakers | SSDP and subnet scan (mDNS finds nothing on this LAN) | ✅ |
+| `touchhub-cli device info 192.168.178.88` shows the ST20 correctly | incl. six resolved community presets | ✅ |
+| CI green on GitHub | first run after the push | ⏳ |
+
+## Phase 2: Cloud emulation and migration
+| Check | How | Status |
+|---|---|---|
+| Fake box migrated via telnet, SSH and USB, plus revert | `internal/migrate` tests | ✅ |
+| Real ST20 moved from no-marge.com to TouchHub | run #1, all five axes OK | ✅ |
+| Hardware preset 1 plays radio from the stream proxy | PRESET_1 key, `PLAY_STATE` after 3 s | ✅ |
+| swupdate offers nothing without approval | empty `<INDEX>` | ✅ |
+
+## Phase 3: Media, presets, zones, API v1, web UI
+| Check | How | Status |
+|---|---|---|
+| Radio search, presets, groups from the web UI | tested by the owner on ST20 and ST300 | ✅ |
+| OpenAPI 3.1 published | `/api/v1/openapi.yaml`, coverage test against the router | ✅ |
+| PWA installable | HTTPS via Nginx Proxy Manager, installed on the owner's phone | ✅ |
+| Volume can never jump on a tap | drag-only slider (web and app), server step limit, tests | ✅ |
+
+## Phase 4: ST300 and soundbar features
+| Check | How | Status |
+|---|---|---|
+| ST300 migrated | run #2; account re-paired (D26), presets restored from backup #2, preset 1 plays | ✅ |
+| TV/HDMI/dialog/CEC controllable from the web UI | dialog, AV sync, bass, treble, center changed and restored on the real ST300; CEC and HDMI written with their current values | ✅ |
+| Scene "TV-Modus" works | fake devices in tests; on the real ST300 | ⏳ (needs the TV on, daytime) |
+
+## Phase 5: Android app
+| Check | How | Status |
+|---|---|---|
+| Direct mode, server mode, Android integration (§5.3, §5.4) | see android/README.md; unit, Robolectric and screenshot tests | ✅ |
+| Release APK built | `assembleRelease`, R8, signed with the local keystore | ✅ |
+| App on a real phone against the real server | owner installs `dist/touchhub-android-0.5.0.apk` | ⏳ |
+
+## Phase 6: Deployment, documentation, hardening
+| Check | How | Status |
+|---|---|---|
+| Fresh LXC ready in under 3 minutes | `time create-lxc.sh` with CTID 199 on the Proxmox host: 2m08s (real), incl. apt install of ffmpeg and avahi | ✅ |
+| README quickstart correct | fresh LXC printed URL, mDNS name, web login and API key as documented; same flow used for the login on LXC 109 | ✅ |
+| Docker image | built by the release workflow on the first tag (no Docker on the dev PC) | ⏳ |
+| Troubleshooting and security section | docs/TROUBLESHOOTING.md | ✅ |
+| Backups nightly, restore by CLI | `internal/automation` tests | ✅ |
+
+## Phase 7: SoundTouch 30 Series I
+| Check | How | Status |
+|---|---|---|
+| Firmware checked | `touchhub-cli migrate scan <ip>` | ➖ (device not available yet) |
+| Update via swupdate opt-in if below 27.0.6 | checkpoint 3: only with explicit approval, see below | ➖ |
+| Migrated | `touchhub-cli migrate start <ip>` | ➖ |
+
+### Procedure for the ST30 Series I (when it arrives)
+1. Power it on in the same network. `touchhub-cli devices discover`, then `touchhub-cli migrate scan <ip>`.
+2. Firmware 27.0.6 or newer: migrate as usual (web UI or `migrate start`).
+3. Older firmware: the migration stops with `firmware_update_required`. **Checkpoint 3**: TouchHub asks before any
+   firmware update. After approval, put the matching `.stu` into `/var/lib/touchhub/firmware`, run
+   `touchhub-cli firmware approve <device-id> <file.stu>`, trigger the update on the speaker (button combination
+   or `touchhub-cli key <device> ...` as documented in DEVICE-NOTES.md), wait until it reports the new version,
+   `touchhub-cli firmware revoke <device-id>`, then migrate.

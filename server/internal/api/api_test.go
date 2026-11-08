@@ -486,3 +486,44 @@ func TestRadioOnSpeakerWithoutInternetRadioSource(t *testing.T) {
 		t.Fatalf("expected UPnP playback of the stream proxy URL, got %+v", st.NowPlaying)
 	}
 }
+
+func TestMetricsNeedKey(t *testing.T) {
+	e := newEnv(t)
+	_ = e
+	r := chi.NewRouter()
+	st, err := store.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	mgr := &devices.Manager{Store: st, Hub: events.NewHub(), DiscoverInterval: -1}
+	(&api.Server{Store: st, Devices: mgr, Hub: events.NewHub(), Metrics: true}).Mount(r)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("metrics without key: %d", resp.StatusCode)
+	}
+
+	key, _ := api.EnsureAPIKey(context.Background(), st)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/metrics", nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "touchhub_devices 0") {
+		t.Fatalf("metrics: %d %s", resp.StatusCode, body)
+	}
+}

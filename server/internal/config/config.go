@@ -48,6 +48,11 @@ type Config struct {
 		MaxVolumeStep int `yaml:"max_volume_step"`
 	} `yaml:"safety"`
 
+	Metrics struct {
+		Enabled bool `yaml:"enabled"` // serve /metrics (Prometheus)
+		Public  bool `yaml:"public"`  // without API key (only on trusted networks)
+	} `yaml:"metrics"`
+
 	// TimeZone for alarms and the nightly backup, e.g. Europe/Berlin.
 	// Empty means the system time zone.
 	TimeZone string `yaml:"time_zone"`

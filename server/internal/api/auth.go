@@ -251,6 +251,12 @@ func (s *Server) authSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setPassword(ctx context.Context, pw string) error {
+	return SetAdminPassword(ctx, s.Store, pw)
+}
+
+// SetAdminPassword sets the web UI password (used by the installer through
+// `touchhub-cli password`). Existing sessions stay valid.
+func SetAdminPassword(ctx context.Context, st *store.Store, pw string) error {
 	if len(pw) < minPassword {
 		return errors.New("password must have at least 8 characters")
 	}
@@ -260,7 +266,30 @@ func (s *Server) setPassword(ctx context.Context, pw string) error {
 		return err
 	}
 
-	return s.Store.SetSetting(ctx, settingPasswordHash, string(hash))
+	return st.SetSetting(ctx, settingPasswordHash, string(hash))
+}
+
+// AdminPasswordSet reports whether a web UI password exists.
+func AdminPasswordSet(ctx context.Context, st *store.Store) bool {
+	v, err := st.GetSetting(ctx, settingPasswordHash)
+	return err == nil && v != ""
+}
+
+// RandomPassword returns a readable random password (for the installer).
+func RandomPassword() (string, error) {
+	const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+
+	out := make([]byte, len(b))
+	for i, c := range b {
+		out[i] = alphabet[int(c)%len(alphabet)]
+	}
+
+	return string(out[:4]) + "-" + string(out[4:8]) + "-" + string(out[8:12]) + "-" + string(out[12:]), nil
 }
 
 func (s *Server) checkPassword(ctx context.Context, pw string) bool {

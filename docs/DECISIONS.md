@@ -97,3 +97,12 @@ Sleep timers and alarms are stored in SQLite and fired by a scheduler every 15 s
 
 ## D32: App setup by QR code
 The web UI creates a client API key named after the date and shows `touchhub://setup?url=<origin>&key=<key>` as QR code (generated in the browser with `qrcode-generator`, MIT). The app scans it with `zxing-android-embedded` (Apache 2.0, no Google Play Services) so the app stays F-Droid compatible.
+
+## D33: Installer prints a first password
+The brief asks the installer to print a first admin password. `create-lxc.sh` runs `touchhub-cli password --generate --if-unset`, so a fresh container has a random web password (16 characters, readable alphabet) and a rerun never replaces a password the user changed. The setup-with-API-key flow (D19) stays for installations without the script (Docker, source).
+
+## D34: Release artifacts and signatures
+Tags build linux/amd64 and linux/arm64 bundles (`touchhub-linux-<arch>.tar.gz`, `.sha256`) and sign them keyless with sigstore (`.sigstore.json`, identity = this repository's workflow). `create-lxc.sh` and `touchhub-cli update` verify the checksum always and the signature when `cosign` is installed. No signing key has to be kept anywhere. The Android APK is signed when the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` exist, otherwise it is published unsigned.
+
+## D35: Container image
+`deploy/docker/Dockerfile` builds a distroless (static, nonroot) image; ffmpeg comes as a separate static binary from `mwader/static-ffmpeg`, so it runs as its own process and nothing GPL is linked into touchhubd. Host networking is required for discovery and speaker callbacks.

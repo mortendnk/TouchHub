@@ -170,6 +170,7 @@ func (a *App) Router() http.Handler {
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
 		MaxVolume: a.Config.Safety.MaxVolume, MaxVolumeStep: a.Config.Safety.MaxVolumeStep,
+		Metrics: a.Config.Metrics.Enabled, MetricsPublic: a.Config.Metrics.Public,
 	}).Mount(r)
 	a.Streams.Mount(r)
 	a.Cloud.Mount(r)

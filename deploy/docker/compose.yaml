@@ -1,0 +1,27 @@
+# TouchHub with Docker Compose (alternative to the Proxmox LXC).
+#
+# network_mode: host is required: SSDP/mDNS discovery and the speakers'
+# callbacks need the same layer 2 network, and speakers must reach the
+# server under the host's LAN address.
+#
+#   docker compose -f deploy/docker/compose.yaml up -d
+#   docker compose -f deploy/docker/compose.yaml exec touchhub touchhub-cli apikey --config /data/config.yaml
+#   docker compose -f deploy/docker/compose.yaml exec touchhub touchhub-cli password --generate --config /data/config.yaml
+services:
+  touchhub:
+    image: ghcr.io/mortendnk/touchhub:latest
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - touchhub-data:/data
+    environment:
+      # Address speakers are given during migration; set it to the host's
+      # fixed LAN address (http only, speakers cannot do TLS).
+      TOUCHHUB_PUBLIC_URL: "http://192.168.178.10:8000"
+      TOUCHHUB_TIME_ZONE: "Europe/Berlin"
+
+volumes:
+  touchhub-data:

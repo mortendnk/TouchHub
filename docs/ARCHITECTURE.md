@@ -28,7 +28,8 @@ Android app  <- XML 8090 / WS 8080 / UPnP 8091 ->  speakers (direct mode, works 
 | `internal/media` | radio-browser search, stream proxy with ICY titles, foreign preset decoder, preset content items |
 | `internal/cloudemu` | speaker-facing cloud: marge, BMX, orion, swupdate, stats |
 | `internal/migrate` | scan, backup, telnet/SSH/USB migration, verify, revert |
-| `internal/api` | REST + WebSocket `/api/v1`, auth, OpenAPI document |
+| `internal/api` | REST + WebSocket `/api/v1`, auth, OpenAPI document, `/metrics` |
+| `internal/automation` | scenes, sleep timers and alarms, system backups and restore |
 | `internal/events` | in-process event hub behind `/api/v1/events` |
 | `internal/store` | SQLite: devices, backups, runs, stations, groups, API keys, settings |
 | `internal/app` | wiring, log ring buffer |
@@ -45,3 +46,15 @@ The speaker protocol client, discovery primitives and telnet client come from `g
 | 8091 | UPnP | AVTransport playback of arbitrary URLs |
 | 17000 | plain TCP | diagnostic shell, URL migration |
 | 22 | SSH | only with `remote_services`, XML migration fallback |
+
+## Deployment
+| Path | Purpose |
+|---|---|
+| `deploy/proxmox/create-lxc.sh` | one command on the Proxmox host: unprivileged Debian 12 LXC, ffmpeg, avahi, systemd unit, config, first password; idempotent (update) |
+| `deploy/systemd/touchhubd.service` | unit (no capabilities, no namespace sandboxing, see D16) |
+| `deploy/docker/` | distroless image with a separate static ffmpeg, compose file with host networking |
+| `.github/workflows/release.yml` | on tag: linux amd64/arm64 bundles with checksums and keyless sigstore signatures, Android APK, container image |
+
+## Android
+`android/` holds the app (see android/README.md). It uses the same API and falls back to the speakers' own API when
+the server is not reachable.
