@@ -11,6 +11,7 @@ import (
 	"github.com/gesellix/bose-soundtouch/pkg/client"
 	"github.com/gesellix/bose-soundtouch/pkg/models"
 	"github.com/gorilla/websocket"
+	"golang.org/x/crypto/ssh"
 )
 
 func start(t *testing.T, cfg Config) *Device {
@@ -333,18 +334,86 @@ func TestTelnetModes(t *testing.T) {
 	}
 }
 
-func TestSSHBanner(t *testing.T) {
-	d := start(t, Config{SSHListen: "127.0.0.1:0"})
+func sshRun(t *testing.T, addr, cmd, stdin string) (string, error) {
+	t.Helper()
 
-	conn, err := net.DialTimeout("tcp", d.SSHAddr(), time.Second)
+	c, err := ssh.Dial("tcp", addr, &ssh.ClientConfig{
+		User: "root", Auth: []ssh.AuthMethod{ssh.Password("")},
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // test against fake device
+		Timeout:         2 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("ssh dial: %v", err)
+	}
+	defer c.Close()
+
+	s, err := c.NewSession()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer s.Close()
 
-	line, _ := bufio.NewReader(conn).ReadString('\n')
-	if !strings.HasPrefix(line, "SSH-2.0-") {
-		t.Fatalf("banner = %q", line)
+	s.Stdin = strings.NewReader(stdin)
+	out, err := s.CombinedOutput(cmd)
+
+	return string(out), err
+}
+
+func TestSSHConfigEditAndReboot(t *testing.T) {
+	d := start(t, Config{SSHListen: "127.0.0.1:0", Telnet: TelnetClosed})
+
+	out, err := sshRun(t, d.SSHAddr(), "cat "+PrivateCfgPath, "")
+	if err != nil || !strings.Contains(out, BoseURLs.Marge) {
+		t.Fatalf("cat cfg = %q, %v", out, err)
+	}
+
+	if _, err := sshRun(t, d.SSHAddr(), "nonsense", ""); err == nil {
+		t.Fatal("unknown command must fail")
+	}
+
+	newCfg := RenderPrivateCfg(CloudURLs{Marge: "http://hub:8000", BMX: "http://hub:8000/bmx/registry/v1/services", SwUpdate: "http://hub:8000/updates/soundtouch", Stats: "http://hub:8000"})
+	if _, err := sshRun(t, d.SSHAddr(), "(rw || mount -o remount,rw /) && cat > "+PrivateCfgPath, newCfg); err != nil {
+		t.Fatalf("write cfg: %v", err)
+	}
+
+	d.Reboot()
+
+	if s := d.Snapshot(); s.Runtime.Marge != "http://hub:8000" {
+		t.Fatalf("runtime after reboot = %+v", s.Runtime)
+	}
+}
+
+func TestEnvLayerWinsOverXML(t *testing.T) {
+	d := start(t, Config{})
+	d.Update(func(s *State) {
+		layer := CloudURLs{Marge: "http://env", BMX: "http://env", SwUpdate: "http://env", Stats: "http://env"}
+		s.EnvLayer = &layer
+	})
+	d.Reboot()
+
+	if s := d.Snapshot(); s.Runtime.Marge != "http://env" {
+		t.Fatalf("runtime = %+v", s.Runtime)
+	}
+}
+
+func TestUSBStickEnablesSSH(t *testing.T) {
+	d := start(t, Config{Telnet: TelnetClosed})
+	if d.SSHAddr() != "" {
+		t.Fatal("ssh must start closed")
+	}
+
+	d.InsertUSBStick("127.0.0.1:0")
+	d.Reboot()
+
+	if d.SSHAddr() == "" {
+		t.Fatal("ssh should be up after reboot with stick")
+	}
+
+	d.RemoveUSBStick()
+	d.Reboot()
+
+	if d.SSHAddr() != "" {
+		t.Fatal("ssh should be down after reboot without stick and without /mnt/nv/remote_services")
 	}
 }
 

@@ -1,0 +1,19 @@
+[Unit]
+Description=TouchHub (Bose SoundTouch cloud replacement)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=touchhub
+Group=touchhub
+ExecStart=/usr/local/bin/touchhubd -config /etc/touchhub/config.yaml
+Restart=on-failure
+RestartSec=3
+# Namespace based hardening (ProtectSystem, PrivateTmp, ...) is left out on
+# purpose: it fails with status 226/NAMESPACE in unprivileged LXC containers
+# without nesting. The container itself is the sandbox.
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

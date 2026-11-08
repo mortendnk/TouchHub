@@ -11,6 +11,9 @@ Observations from the real devices on the reference network (192.168.178.0/24). 
   1 Radio BOB!, 2 SUNSHINE LIVE, 3 Bremen Next, 4 NDR 90,3, 5 RADIO HAMBURG Live, 6 KISS FM
 - `/audiodspcontrols` returns the RomPager HTML 404 page (not XML).
 - Sources READY: AUX, ALEXA, LOCAL_INTERNET_RADIO, TUNEIN.
+- Migrated 2026-11-08 to TouchHub on LXC 109 (`http://192.168.178.109:8000`) via telnet, run #1, backup #1. All five verify axes OK, new account `1000002`, six presets re-pointed at the stream proxy.
+- After pressing PRESET_1 the device reports `BUFFERING_STATE` for about 3 s before `PLAY_STATE`; the reboot takes about 25 s until port 8090 answers again.
+- Before migration `statsServerUrl` pointed at `http://morten.local:8000`, a leftover from earlier experiments.
 
 ## SoundTouch 300 "Wohnzimmer" (192.168.178.26)
 - deviceID `04A316000300`, type `SoundTouch 300`, moduleType `sm2`, variant `ginger`, variantMode `noap`

@@ -41,6 +41,11 @@ func newApp(out io.Writer) *cli.App {
 		Commands: []*cli.Command{
 			discoverCommand(),
 			deviceCommand(),
+			migrateCommand(),
+			usbCommand(),
+			firmwareCommand(),
+			backupCommand(),
+			apikeyCommand(),
 		},
 	}
 }

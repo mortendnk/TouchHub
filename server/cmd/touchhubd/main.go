@@ -1,38 +1,57 @@
 // Command touchhubd is the TouchHub server daemon. It replaces the Bose
 // SoundTouch cloud, manages devices and serves the API and web UI.
-//
-// Phase 1 ships only the skeleton (health endpoint); the subsystems are
-// added in later phases.
 package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/mdegn/touchhub/server/internal/api"
+	"github.com/mdegn/touchhub/server/internal/app"
+	"github.com/mdegn/touchhub/server/internal/config"
 	"github.com/mdegn/touchhub/server/internal/version"
 )
 
 func main() {
-	listen := flag.String("listen", ":8000", "HTTP listen address")
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "touchhubd:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfgPath := flag.String("config", "/etc/touchhub/config.yaml", "configuration file")
+	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if *showVersion {
+		fmt.Println(version.String())
+		return nil
+	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": version.Version})
-	})
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		return err
+	}
 
-	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	a, err := app.New(cfg, nil)
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+
+	if _, err := api.EnsureAPIKey(context.Background(), a.Store); err != nil {
+		return err
+	}
+
+	srv := &http.Server{Addr: cfg.Listen, Handler: a.Router(), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -46,11 +65,11 @@ func main() {
 		_ = srv.Shutdown(shutdownCtx)
 	}()
 
-	logger.Info("touchhubd starting", "listen", *listen, "version", version.String())
+	a.Log.Info("touchhubd starting", "listen", cfg.Listen, "public_url", a.PublicURL, "data_dir", cfg.DataDir, "version", version.String())
 
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		logger.Error("server failed", "err", err)
-		stop()
-		os.Exit(1) //nolint:gocritic // stop() already called
+		return err
 	}
+
+	return nil
 }

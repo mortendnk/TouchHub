@@ -25,3 +25,27 @@ There is no remote yet. Each phase is developed on a `phase-N` branch and squash
 
 ## D8: Race detector only in CI
 The development machine is Windows without a C toolchain, so `go test -race` runs in CI (Linux) only. Local runs use `go test`.
+
+## D9: Cloud emulation reuses gesellix handlers
+`internal/cloudemu` mounts the speaker-facing marge, BMX, orion, customer, oauth and event routes of `gesellix/bose-soundtouch/pkg/service/handlers` on a chi router. Their state lives in a file datastore under `<data_dir>/cloud` ("cloud mirror"); TouchHub's own state (devices, backups, runs, stations, settings) is in SQLite. The admin UI, setup and management routes of soundtouch-service are not mounted. swupdate and the stats sink are TouchHub's own code.
+
+## D10: Own migration engine on top of gesellix primitives
+`setup.Manager.MigrateSpeaker` requires the gesellix datastore readiness checks and its SSH client hard-codes port 22, which makes it untestable against the fake device. TouchHub therefore implements the orchestration itself (scan, backup, apply, reboot, five-axis verify, revert) using the gesellix telnet client, the same telnet command sequence and reply validation, and a small SSH client with the same legacy algorithm set but a configurable port. A `Port` field for gesellix `pkg/ssh` would be a good upstream patch.
+
+## D11: Telnet layer model (also in the fake device)
+`sys configuration` changes only the runtime layer; `envswitch boseurls set` commits the whole runtime layer to a persistence layer that wins over the XML file at boot. This follows the gesellix telnet command reference. D6 is superseded.
+
+## D12: Telnet session retry
+The shell accepts one session and drops a new connection while the previous one is still being torn down. Opening a session retries up to four times with 700 ms pauses.
+
+## D13: swupdate index
+Default answer is an empty `<INDEX>`, so no device ever starts an update by itself (even one below 27.0.6). With an explicit approval the index lists the device's product IDs (taken from Bose's captured index) with the local `.stu`, served under a random token. The CRC is CRC32 (IEEE) of the file; whether the firmware validates it this way is unverified and will be checked at checkpoint 3 before any real update.
+
+## D14: Radio verification
+The radio axis plays preset 1. If slot 1 is empty, a test station (Deutschlandfunk, changeable via setting `migration.test_stream`) is stored there; occupied slots are never overwritten. A speaker that was in standby is returned to standby.
+
+## D15: Minimal API v1 and LXC script pulled forward
+To migrate the real ST20 onto the LXC (checkpoint 1 answer: "LXC first"), the migration endpoints of API v1 (`/api/v1/migration/{scan,start,verify,revert}`, API key auth) and `deploy/proxmox/create-lxc.sh` were built before phase 3 and 6. The CLI gained `--api/--api-key` so migrations run on the server that owns the data. The rest of API v1 and the deployment polish follow in their phases.
+
+## D16: LXC bundle install without GitHub release
+`create-lxc.sh` accepts `TOUCHHUB_BUNDLE=/path/touchhub-linux-amd64.tar.gz` (checksum file next to it is verified) in addition to downloading a release. The systemd unit omits namespace based hardening because it fails (226/NAMESPACE) in unprivileged containers without nesting.

@@ -28,3 +28,4 @@ android/keystore.properties
 
 # local firmware packages and vendor files (never commit)
 /_own/
+/dist/

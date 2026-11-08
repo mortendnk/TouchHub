@@ -67,9 +67,9 @@ type CloudURLs struct {
 // BoseURLs is the factory configuration of an unmigrated device.
 var BoseURLs = CloudURLs{
 	Marge:    "https://streaming.bose.com",
-	BMX:      "https://bmx.bose.com",
+	BMX:      "https://content.api.bose.io/bmx/registry/v1/services",
 	SwUpdate: "https://worldwide.bose.com/updates/soundtouch",
-	Stats:    "https://stats.bose.com",
+	Stats:    "https://events.api.bosecm.com",
 }
 
 // Config configures a fake device. Zero values pick sensible defaults.
@@ -86,8 +86,8 @@ type Config struct {
 	WSListen     string
 	UPnPListen   string
 	TelnetListen string
-	// SSHListen enables a TCP listener that answers with an SSH banner,
-	// simulating a device with remote_services enabled. Empty disables it.
+	// SSHListen enables an SSH server (root, empty password), simulating a
+	// device with remote_services enabled. Empty disables it.
 	SSHListen string
 
 	Telnet TelnetMode
@@ -152,8 +152,10 @@ type State struct {
 	PlayStatus  string
 	Presets     [6]*Preset
 	Zone        *Zone
-	Runtime     CloudURLs // what the firmware currently uses
-	Persisted   CloudURLs // what will be active after reboot
+	Runtime     CloudURLs         // what the firmware currently uses
+	EnvLayer    *CloudURLs        // envswitch persistence layer; when set it wins over the XML file at boot
+	Files       map[string]string // simulated filesystem reachable over SSH
+	USBStick    bool              // a stick with remote_services is plugged in
 	AccountUUID string
 	Reboots     int
 	DSP         DSP
@@ -174,8 +176,10 @@ type Device struct {
 	httpSrv, wsSrv, upnpSrv *http.Server
 	listeners               []net.Listener
 	telnet                  *telnetServer
-	ssh                     net.Listener
+	ssh                     *sshServer
 	mdns                    interface{ Shutdown() error }
+
+	usbSSHListen string
 
 	closeOnce sync.Once
 	wg        sync.WaitGroup
@@ -225,7 +229,7 @@ func Start(cfg Config) (*Device, error) {
 			Playing:     ContentItem{Source: "STANDBY"},
 			PlayStatus:  "STOP_STATE",
 			Runtime:     cfg.URLs,
-			Persisted:   cfg.URLs,
+			Files:       map[string]string{PrivateCfgPath: RenderPrivateCfg(cfg.URLs)},
 			AccountUUID: "",
 			DSP: DSP{
 				AudioMode:      "AUDIO_MODE_DIRECT",
@@ -306,7 +310,7 @@ func (d *Device) startListeners() error {
 	}
 
 	if d.cfg.SSHListen != "" {
-		if d.ssh, err = startSSHBanner(d.cfg.SSHListen, &d.wg); err != nil {
+		if d.ssh, err = startSSH(d, d.cfg.SSHListen); err != nil {
 			return fmt.Errorf("ssh listener: %w", err)
 		}
 	}
@@ -343,7 +347,7 @@ func (d *Device) Close() {
 		}
 
 		if d.ssh != nil {
-			_ = d.ssh.Close()
+			d.ssh.stop()
 		}
 
 		d.wg.Wait()
@@ -376,8 +380,14 @@ func (d *Device) TelnetAddr() string {
 	return d.telnet.addr
 }
 
-// SSHAddr is host:port of the SSH banner listener, empty when disabled.
-func (d *Device) SSHAddr() string { return addrOf(d.ssh) }
+// SSHAddr is host:port of the SSH server, empty when disabled.
+func (d *Device) SSHAddr() string {
+	if d.ssh == nil {
+		return ""
+	}
+
+	return d.ssh.addr
+}
 
 // DeviceID returns the configured device ID.
 func (d *Device) DeviceID() string { return d.cfg.DeviceID }
@@ -406,6 +416,16 @@ func (d *Device) Snapshot() State {
 
 	s.SpeakerPlay = append([]string(nil), s.SpeakerPlay...)
 
+	s.Files = make(map[string]string, len(d.state.Files))
+	for k, v := range d.state.Files {
+		s.Files[k] = v
+	}
+
+	if s.EnvLayer != nil {
+		e := *s.EnvLayer
+		s.EnvLayer = &e
+	}
+
 	return s
 }
 
@@ -416,19 +436,58 @@ func (d *Device) Update(fn func(*State)) {
 	d.mu.Unlock()
 }
 
-// Reboot simulates a power cycle: the persisted configuration becomes the
-// runtime configuration, WebSocket clients are disconnected and the device
-// comes back in standby.
+// Reboot simulates a power cycle: the envswitch persistence layer (or, if it
+// was never written, SoundTouchSdkPrivateCfg.xml) becomes the runtime
+// configuration, WebSocket clients are disconnected and the device comes
+// back in standby.
 func (d *Device) Reboot() {
 	d.mu.Lock()
-	d.state.Runtime = d.state.Persisted
+	if d.state.EnvLayer != nil {
+		d.state.Runtime = *d.state.EnvLayer
+	} else if u, ok := ParsePrivateCfg(d.state.Files[PrivateCfgPath]); ok {
+		d.state.Runtime = u
+	}
 	d.state.Standby = true
 	d.state.Playing = ContentItem{Source: "STANDBY"}
 	d.state.PlayStatus = "STOP_STATE"
 	d.state.Reboots++
+	sshWanted := d.state.USBStick || hasKey(d.state.Files, RemoteServicesPath)
 	d.mu.Unlock()
 
 	d.hub.closeAll()
+
+	// remote_services on a USB stick or in /mnt/nv starts dropbear at boot.
+	switch {
+	case sshWanted && d.ssh == nil && d.usbSSHListen != "":
+		if s, err := startSSH(d, d.usbSSHListen); err == nil {
+			d.ssh = s
+		}
+	case !sshWanted && d.ssh != nil && d.cfg.SSHListen == "":
+		d.ssh.stop()
+		d.ssh = nil
+	}
+}
+
+func hasKey(m map[string]string, k string) bool {
+	_, ok := m[k]
+	return ok
+}
+
+// InsertUSBStick simulates plugging in a stick with remote_services. SSH
+// comes up on listen (use "127.0.0.1:0" in tests) after the next Reboot.
+func (d *Device) InsertUSBStick(listen string) {
+	d.mu.Lock()
+	d.state.USBStick = true
+	d.usbSSHListen = listen
+	d.mu.Unlock()
+}
+
+// RemoveUSBStick unplugs the stick; SSH stays off after the next reboot
+// unless /mnt/nv/remote_services exists.
+func (d *Device) RemoveUSBStick() {
+	d.mu.Lock()
+	d.state.USBStick = false
+	d.mu.Unlock()
 }
 
 // ErrNoPreset is returned when selecting an empty preset slot.

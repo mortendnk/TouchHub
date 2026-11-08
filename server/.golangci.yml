@@ -20,6 +20,14 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+        - os.Remove
+        - (io.Closer).Close
+        - (*database/sql.Rows).Close
+        - (*os.File).Close
+        - (*golang.org/x/crypto/ssh.Session).Close
+        - (*golang.org/x/crypto/ssh.ServerConn).Close
+        - (golang.org/x/crypto/ssh.Channel).Close
+        - (*github.com/mdegn/touchhub/server/internal/app.App).Close
     revive:
       rules:
         - name: exported

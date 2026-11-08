@@ -2,10 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"net"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mdegn/touchhub/server/internal/api"
+	"github.com/mdegn/touchhub/server/internal/app"
+	"github.com/mdegn/touchhub/server/internal/config"
 	"github.com/mdegn/touchhub/server/internal/devices"
 	"github.com/mdegn/touchhub/server/internal/fakedevice"
 )
@@ -70,5 +78,63 @@ func TestDiscoverManualHost(t *testing.T) {
 	out = run(t, "discover", "--no-ssdp", "--no-mdns")
 	if !strings.Contains(out, "No devices found") {
 		t.Errorf("empty discover output:\n%s", out)
+	}
+}
+
+func TestRemoteMigrateViaAPI(t *testing.T) {
+	d := startFake(t, fakedevice.Config{Model: "ST20", URLs: fakedevice.CloudURLs{
+		Marge: "http://no-marge.com", BMX: "http://no-marge.com", SwUpdate: "http://no-marge.com", Stats: "http://no-marge.com",
+	}})
+
+	cfg := config.Default()
+	// Upstream datastore keeps handles open on Windows; clean up best effort.
+	dir, err := os.MkdirTemp("", "touchhub-cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	cfg.DataDir = dir
+	cfg.PublicURL = "http://192.168.178.10:8000"
+
+	a, err := app.New(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+
+	a.Engine.RebootGrace = 300 * time.Millisecond
+	a.Engine.PollInterval = 20 * time.Millisecond
+
+	key, err := api.EnsureAPIKey(context.Background(), a.Store)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub := httptest.NewServer(a.Router())
+	defer hub.Close()
+
+	_, telnetPort, _ := net.SplitHostPort(d.TelnetAddr())
+
+	var out bytes.Buffer
+
+	app := newApp(&out)
+	app.ErrWriter = &out
+
+	err = app.Run([]string{"touchhub-cli", "migrate", "scan", "--api", hub.URL, "--api-key", "wrong", d.HTTPAddr()})
+	if err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("wrong key must be rejected: %v", err)
+	}
+
+	out.Reset()
+
+	err = app.Run([]string{"touchhub-cli", "migrate", "start", "--api", hub.URL, "--api-key", key, "--telnet-port", telnetPort,
+		"--no-play", "--yes", d.HTTPAddr()})
+	if err != nil {
+		t.Fatalf("remote migrate: %v\n%s", err, out.String())
+	}
+
+	if !strings.Contains(out.String(), "Status: succeeded") || d.Snapshot().Runtime.Marge != cfg.PublicURL {
+		t.Fatalf("output:\n%s\nruntime=%+v", out.String(), d.Snapshot().Runtime)
 	}
 }

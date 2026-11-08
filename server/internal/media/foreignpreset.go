@@ -66,3 +66,24 @@ func decodeBase64Loose(s string) ([]byte, error) {
 
 	return base64.StdEncoding.DecodeString(s)
 }
+
+// OrionPath is where the BMX orion adapter (LOCAL_INTERNET_RADIO) is served.
+const OrionPath = "/core02/svc-bmx-adapter-orion/prod/orion/station"
+
+// StreamURL is the stream proxy URL TouchHub hands to speakers.
+func StreamURL(base, stationID string) string {
+	return strings.TrimSuffix(base, "/") + "/stream/" + stationID
+}
+
+// OrionLocation builds the preset location for a station. The speaker
+// resolves it through TouchHub's orion adapter and then plays the stream
+// proxy URL, never a foreign host.
+func OrionLocation(base, stationID, name, imageURL string) string {
+	payload, _ := json.Marshal(map[string]string{
+		"name":      name,
+		"streamUrl": StreamURL(base, stationID),
+		"imageUrl":  imageURL,
+	})
+
+	return strings.TrimSuffix(base, "/") + OrionPath + "?data=" + url.QueryEscape(base64.StdEncoding.EncodeToString(payload))
+}

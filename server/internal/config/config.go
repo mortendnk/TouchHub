@@ -1,0 +1,155 @@
+// Package config loads /etc/touchhub/config.yaml.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Config is the server configuration.
+type Config struct {
+	// Listen is the HTTP listen address for API, web UI and cloud emulation.
+	Listen string `yaml:"listen"`
+	// PublicURL is the base URL speakers and clients use to reach this
+	// server, e.g. http://192.168.178.10:8000. Detected when empty.
+	PublicURL string `yaml:"public_url"`
+	// DataDir holds the SQLite database, backups and the cloud mirror.
+	DataDir string `yaml:"data_dir"`
+
+	Log struct {
+		Level string `yaml:"level"` // debug, info, warn, error
+		JSON  bool   `yaml:"json"`
+	} `yaml:"log"`
+
+	SWUpdate struct {
+		// FirmwareDir holds .stu files that may be offered to devices
+		// after explicit per-device approval.
+		FirmwareDir string `yaml:"firmware_dir"`
+	} `yaml:"swupdate"`
+
+	Media struct {
+		FFmpeg string `yaml:"ffmpeg"` // path to ffmpeg, default "ffmpeg"
+	} `yaml:"media"`
+}
+
+// Default returns the built-in defaults.
+func Default() Config {
+	var c Config
+
+	c.Listen = ":8000"
+	c.DataDir = "/var/lib/touchhub"
+	c.Log.Level = "info"
+	c.Media.FFmpeg = "ffmpeg"
+
+	return c
+}
+
+// Load reads path (missing file means defaults) and applies TOUCHHUB_*
+// environment overrides.
+func Load(path string) (Config, error) {
+	c := Default()
+
+	if path != "" {
+		raw, err := os.ReadFile(path)
+
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return c, fmt.Errorf("read config: %w", err)
+		default:
+			if err := yaml.Unmarshal(raw, &c); err != nil {
+				return c, fmt.Errorf("parse %s: %w", path, err)
+			}
+		}
+	}
+
+	for env, dst := range map[string]*string{
+		"TOUCHHUB_LISTEN":     &c.Listen,
+		"TOUCHHUB_PUBLIC_URL": &c.PublicURL,
+		"TOUCHHUB_DATA_DIR":   &c.DataDir,
+		"TOUCHHUB_LOG_LEVEL":  &c.Log.Level,
+		"TOUCHHUB_FFMPEG":     &c.Media.FFmpeg,
+	} {
+		if v := os.Getenv(env); v != "" {
+			*dst = v
+		}
+	}
+
+	if c.SWUpdate.FirmwareDir == "" {
+		c.SWUpdate.FirmwareDir = filepath.Join(c.DataDir, "firmware")
+	}
+
+	return c, c.Validate()
+}
+
+// Validate checks the configuration for obvious mistakes.
+func (c Config) Validate() error {
+	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
+		return fmt.Errorf("listen %q: %w", c.Listen, err)
+	}
+
+	if c.PublicURL != "" {
+		u, err := url.Parse(c.PublicURL)
+		if err != nil || u.Scheme != "http" || u.Host == "" {
+			// Speakers cannot validate certificates against our CA, so the
+			// URL handed to them must be plain http.
+			return fmt.Errorf("public_url %q must be an absolute http:// URL", c.PublicURL)
+		}
+	}
+
+	return nil
+}
+
+// ResolvePublicURL returns PublicURL or derives http://<first private IPv4>:<port>.
+func (c Config) ResolvePublicURL() (string, error) {
+	if c.PublicURL != "" {
+		return strings.TrimSuffix(c.PublicURL, "/"), nil
+	}
+
+	_, portStr, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		return "", err
+	}
+
+	port, _ := strconv.Atoi(portStr)
+
+	ip := FirstPrivateIPv4()
+	if ip == "" {
+		return "", errors.New("cannot detect a LAN IPv4 address; set public_url")
+	}
+
+	return fmt.Sprintf("http://%s:%d", ip, port), nil
+}
+
+// FirstPrivateIPv4 returns the first RFC1918 address of an up interface.
+func FirstPrivateIPv4() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+
+		addrs, _ := iface.Addrs()
+		for _, a := range addrs {
+			if ipn, ok := a.(*net.IPNet); ok {
+				if ip4 := ipn.IP.To4(); ip4 != nil && ip4.IsPrivate() {
+					return ip4.String()
+				}
+			}
+		}
+	}
+
+	return ""
+}

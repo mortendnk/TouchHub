@@ -158,27 +158,31 @@ func (d *Device) telnetCommand(cmd string) (string, bool) {
 			u.Marge, u.Stats, u.SwUpdate, u.BMX), false
 
 	case len(fields) == 4 && fields[0] == "sys" && fields[1] == "configuration":
-		var rt, ps *string
+		// Changes only the runtime layer; envswitch commits it.
+		var rt *string
 
 		switch fields[2] {
 		case "margeServerUrl":
-			rt, ps = &d.state.Runtime.Marge, &d.state.Persisted.Marge
+			rt = &d.state.Runtime.Marge
 		case "bmxRegistryUrl":
-			rt, ps = &d.state.Runtime.BMX, &d.state.Persisted.BMX
+			rt = &d.state.Runtime.BMX
 		case "swUpdateUrl":
-			rt, ps = &d.state.Runtime.SwUpdate, &d.state.Persisted.SwUpdate
+			rt = &d.state.Runtime.SwUpdate
 		case "statsServerUrl":
-			rt, ps = &d.state.Runtime.Stats, &d.state.Persisted.Stats
+			rt = &d.state.Runtime.Stats
 		default:
 			return "Unknown configuration key\r\n->", false
 		}
 
-		*rt, *ps = fields[3], fields[3]
+		*rt = fields[3]
 
 		return "->OK\r\n", false
 
 	case len(fields) == 5 && fields[0] == "envswitch" && fields[1] == "boseurls" && fields[2] == "set":
-		d.state.Persisted.Marge, d.state.Persisted.SwUpdate = fields[3], fields[4]
+		// Commits the whole runtime layer together with the two given URLs.
+		d.state.Runtime.Marge, d.state.Runtime.SwUpdate = fields[3], fields[4]
+		layer := d.state.Runtime
+		d.state.EnvLayer = &layer
 
 		return fmt.Sprintf("Setting Bose Server URLs to %s and %s\r\n->OK\r\n", fields[3], fields[4]), false
 
@@ -198,32 +202,4 @@ func (d *Device) telnetCommand(cmd string) (string, bool) {
 	}
 
 	return notFoundReply, false
-}
-
-// startSSHBanner listens and greets like dropbear, then closes. It only
-// exists so probes can detect "SSH port open".
-func startSSHBanner(listen string, wg *sync.WaitGroup) (net.Listener, error) {
-	ln, err := net.Listen("tcp", listen)
-	if err != nil {
-		return nil, err
-	}
-
-	wg.Add(1)
-
-	go func() {
-		defer wg.Done()
-
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-
-			_ = c.SetWriteDeadline(time.Now().Add(time.Second))
-			_, _ = c.Write([]byte("SSH-2.0-dropbear_2012.55\r\n"))
-			_ = c.Close()
-		}
-	}()
-
-	return ln, nil
 }

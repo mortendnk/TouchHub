@@ -89,6 +89,7 @@ func (d *Device) httpHandler() http.Handler {
 		mux.HandleFunc("POST /speaker", d.postSpeaker)
 	}
 
+	mux.HandleFunc("POST /setMargeAccount", d.postSetMargeAccount)
 	mux.HandleFunc("POST /key", d.postKey)
 	mux.HandleFunc("POST /volume", d.postVolume)
 	mux.HandleFunc("POST /bass", d.postBass)
@@ -736,4 +737,20 @@ func (d *Device) postSpeaker(w http.ResponseWriter, r *http.Request) {
 	d.mu.Unlock()
 
 	d.okStatus(w, "/speaker")
+}
+
+func (d *Device) postSetMargeAccount(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		AccountID string `xml:"accountId"`
+	}
+	if err := decode(r, &v); err != nil || strings.TrimSpace(v.AccountID) == "" {
+		d.badRequest(w)
+		return
+	}
+
+	d.mu.Lock()
+	d.state.AccountUUID = strings.TrimSpace(v.AccountID)
+	d.mu.Unlock()
+
+	d.okStatus(w, "/setMargeAccount")
 }
