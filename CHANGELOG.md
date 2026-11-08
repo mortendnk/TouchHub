@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Own volumes, steadier app connection
+- Moving playback or adding a speaker no longer copies the volume of the first speaker: every speaker keeps its own level. Only the maximum and quiet hours apply, set before playback and checked again for two seconds after it started (a speaker in standby can ignore a volume set before it wakes). This removes the short loud moment followed by a jump.
+- App 0.12.2: a dropped live connection to the server (Wi-Fi power saving, app in the background) is reconnected quietly up to three times before the app reports the server as away and controls the speakers directly; while away it tries the server again every 5 seconds instead of 15.
+
 ### Speakers in the player, volume of all rooms
 - Player bar (web) and mini player (app): the speaker menu has a tick per speaker. Tick a second speaker and both play (multiroom zone); remove the tick of the first and only the second keeps playing. Tapping a name still switches the speaker that is controlled. New endpoint `POST /devices/{id}/speakers`.
 - Räume: a volume slider per speaker plus "Alle", which moves every speaker by the same amount and keeps the gaps set by hand.

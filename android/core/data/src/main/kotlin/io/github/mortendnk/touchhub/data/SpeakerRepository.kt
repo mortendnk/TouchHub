@@ -120,6 +120,8 @@ class SpeakerRepository @Inject constructor(
     // --- loops ---
 
     private suspend fun serverLoop(s: AppSettings) = coroutineScope {
+        var failures = 0
+        var lastError: String? = null
         while (isActive) {
             val c = TouchHubClient(s.serverUrl, s.apiKey)
             try {
@@ -127,6 +129,7 @@ class SpeakerRepository @Inject constructor(
                 byId.value = list.associateBy { it.deviceId }
                 cacheDevices(list)
                 client = c
+                failures = 0
                 _status.value = ConnectionStatus(Mode.SERVER, serverReachable = true)
                 launch { cacheFavorites(c) }
                 c.events().collect { e ->
@@ -136,15 +139,23 @@ class SpeakerRepository @Inject constructor(
                     }
                     if (e.type == "stations.changed") launch { cacheFavorites(c) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _status.value = ConnectionStatus(Mode.SERVER, serverReachable = false, direct = true, message = e.message)
+                lastError = e.message
+            }
+            // A dropped live connection is common (Wi-Fi power saving, app in
+            // the background): reconnect quietly a few times before the app
+            // says the server is away and controls the speakers directly.
+            failures++
+            if (failures <= QUIET_RETRIES) {
+                delay(failures * 1_000L)
+                continue
             }
             client = null
-            if (_status.value.serverReachable) {
-                _status.value = ConnectionStatus(Mode.SERVER, serverReachable = false, direct = true)
-            }
+            _status.value = ConnectionStatus(Mode.SERVER, serverReachable = false, direct = true, message = lastError)
             // Keep the speakers usable while the server is away, retry soon.
-            withTimeoutOrNull(15_000) { pollDirect(discover = false) }
+            withTimeoutOrNull(5_000) { pollDirect(discover = false) }
         }
     }
 
@@ -415,5 +426,8 @@ class SpeakerRepository @Inject constructor(
 
     companion object {
         const val NO_SERVER = "needs the TouchHub server"
+
+        /** Reconnects to the server before the app falls back to direct control. */
+        const val QUIET_RETRIES = 3
     }
 }

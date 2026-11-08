@@ -394,6 +394,8 @@ func TestSpeakersJoinAndMove(t *testing.T) {
 		ID string `json:"id"`
 	}
 	e.must("POST", "/stations", map[string]string{"name": "Test FM", "stream_url": "http://example.invalid/test.mp3"}, &st)
+	e.must("POST", "/devices/"+a.DeviceID+"/volume", map[string]int{"level": 30}, nil)
+	e.must("POST", "/devices/"+b.DeviceID+"/volume", map[string]int{"level": 12}, nil)
 	e.must("POST", "/devices/"+a.DeviceID+"/play", api.PlayRequest{StationID: st.ID}, nil)
 
 	// Check the second speaker: both play as a zone led by the first.
@@ -425,6 +427,11 @@ func TestSpeakersJoinAndMove(t *testing.T) {
 
 	if p := e.dev2.Snapshot().Playing; p.Source != "LOCAL_INTERNET_RADIO" {
 		t.Fatalf("second plays %+v", p)
+	}
+
+	// Every speaker keeps its own volume.
+	if v1, v2 := e.dev1.Snapshot().Volume, e.dev2.Snapshot().Volume; v1 != 30 || v2 != 12 {
+		t.Fatalf("volumes = %d, %d, want 30, 12", v1, v2)
 	}
 
 	// No speaker at all is refused.

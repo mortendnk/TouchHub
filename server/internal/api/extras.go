@@ -689,14 +689,14 @@ func (s *Server) moveTo(ctx context.Context, id string, from devices.State, toID
 		return err
 	}
 
-	// Same loudness on the new speaker, within the safety rules.
-	if from.Volume != nil {
-		_ = tc.SetVolume(s.safeVolume(ctx, to, from.Volume.Level))
-	}
-
 	if err := s.movable(id, from); err != nil {
 		return err
 	}
+
+	// The new speaker keeps its own volume, only capped by the safety rules
+	// before and right after it starts.
+	settled := s.capVolume(ctx, to)
+	defer settled()
 
 	if s.Player.Active(id) {
 		if err := s.Player.Move(ctx, id, to.DeviceID); err != nil {
@@ -963,12 +963,9 @@ func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (s
 				return "", err
 			}
 
-			// A joining speaker never starts louder than the leading one.
-			if mst.Volume != nil && st.Volume != nil && st.Volume.Level > mst.Volume.Level {
-				if c, err := s.Devices.Client(d); err == nil {
-					_ = c.SetVolume(s.safeVolume(ctx, st, mst.Volume.Level))
-				}
-			}
+			// A joining speaker keeps its own volume within the safety rules.
+			settled := s.capVolume(ctx, st)
+			defer settled()
 
 			s.Devices.Touch(d)
 			req.AddMember(d, st.Host)
@@ -999,6 +996,34 @@ func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (s
 	s.Hub.Publish(events.Event{Type: events.TypeGroups})
 
 	return master, nil
+}
+
+// capVolume keeps a speaker that is about to play within the maximum and
+// quiet hours while leaving its own level alone otherwise. A speaker in
+// standby may ignore a volume set before it wakes up, so the returned
+// function checks again for two seconds once playback was started.
+func (s *Server) capVolume(ctx context.Context, st devices.State) func() {
+	c, err := s.Devices.Client(st.DeviceID)
+	if err != nil || st.Volume == nil {
+		return func() {}
+	}
+
+	limit, _ := s.Safety.Max(ctx)
+	if st.Volume.Level > limit {
+		_ = c.SetVolume(limit)
+	}
+
+	return func() {
+		go func() {
+			for range 10 {
+				if v, err := c.GetVolume(); err == nil && v.ActualVolume > limit {
+					_ = c.SetVolume(limit)
+				}
+
+				time.Sleep(200 * time.Millisecond)
+			}
+		}()
+	}
 }
 
 func (s *Server) hostOf(id string) string {
