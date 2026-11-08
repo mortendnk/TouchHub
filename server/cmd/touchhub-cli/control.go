@@ -145,6 +145,19 @@ func resolveDevice(c *cli.Context, ref string) (devices.State, error) {
 		}
 	}
 
+	// "Esszimmer" for "SoundTouch Esszimmer", if it is unambiguous.
+	var hits []devices.State
+
+	for _, d := range list {
+		if ref != "" && strings.Contains(strings.ToLower(d.Name), strings.ToLower(ref)) {
+			hits = append(hits, d)
+		}
+	}
+
+	if len(hits) == 1 {
+		return hits[0], nil
+	}
+
 	return devices.State{}, fmt.Errorf("no device %q (try `touchhub-cli devices`)", ref)
 }
 

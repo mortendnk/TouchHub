@@ -121,3 +121,13 @@ func xmlUnmarshal(s string, v any) error {
 
 	return xml.Unmarshal([]byte(s), v)
 }
+
+// BackupNow stores a snapshot of the device (presets, sources, settings) with
+// the given reason, e.g. before a factory reset.
+func (e *Engine) BackupNow(ctx context.Context, ep devices.Endpoint, deviceID, reason string) (int64, error) {
+	snap := &Snapshot{DeviceID: deviceID, TakenAt: time.Now().UTC(), URLSource: "info", Raw: fetchRaw(ctx, ep, e.HTTPTimeout)}
+
+	id, _, err := saveBackup(ctx, e.Store, e.BackupDir, reason, snap)
+
+	return id, err
+}

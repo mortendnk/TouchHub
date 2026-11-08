@@ -168,10 +168,14 @@ func TestNotifyPartyAndQuietHours(t *testing.T) {
 	var st devices.State
 	e.must("POST", "/devices/"+a.DeviceID+"/notify", api.NotifyRequest{Volume: &vol}, &st)
 
-	got := e.dev1.Snapshot().SpeakerPlay
-	if len(got) != 1 || got[0] != "http://hub.test:8000"+media.ChimePath {
-		t.Fatalf("speaker play = %v", got)
+	waitFor(t, "gong", func() bool { return len(e.dev1.Snapshot().UPnPPlays) == 1 })
+
+	if got := e.dev1.Snapshot().UPnPPlays[0]; !strings.HasPrefix(got, "http://hub.test:8000/media/chime.") {
+		t.Fatalf("gong = %v", got)
 	}
+
+	e.dev1.FinishTrack()
+	waitFor(t, "restore", func() bool { return e.dev1.Snapshot().Standby })
 
 	if code := e.do("POST", "/devices/"+a.DeviceID+"/notify", api.NotifyRequest{URL: "https://example.invalid/x.mp3"}, nil); code != http.StatusBadRequest {
 		t.Fatalf("https url: %d", code)

@@ -33,6 +33,7 @@
     <string name="center">Center</string>
     <string name="check">Check</string>
     <string name="chime">Play chime</string>
+    <string name="chime_all">Chime on all speakers</string>
     <string name="choose_file">Choose file</string>
     <string name="clock_24h">24-hour format</string>
     <string name="clock_display">Display clock</string>
@@ -86,9 +87,19 @@
     <string name="model">Model</string>
     <string name="mon">Mo</string>
     <string name="multiroom">Multiroom</string>
+    <string name="music">Music</string>
+    <string name="music_empty">This folder is empty.</string>
+    <string name="music_folder">TouchHub folder</string>
+    <string name="music_needs_server">The music library needs the TouchHub server.</string>
+    <string name="music_play_folder">Play folder</string>
+    <string name="music_plays_on">Plays on %1$s</string>
+    <string name="music_queue">Queue</string>
+    <string name="music_queue_stop">End queue</string>
+    <string name="music_search">Search media servers</string>
     <string name="mute">Mute</string>
     <string name="name">Name</string>
     <string name="nav_manage">Manage</string>
+    <string name="nav_music">Music</string>
     <string name="nav_radio">Radio</string>
     <string name="nav_scenes">Scenes</string>
     <string name="nav_speakers">Speakers</string>

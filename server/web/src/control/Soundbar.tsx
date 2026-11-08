@@ -70,6 +70,17 @@ export function Soundbar({ device }: { device: Device }) {
         {p.rear_speakers && <RangeRow label={t("rear")} r={p.rear_level} onCommit={(v) => pro(device, "/levels", { rear: v })} />}
       </div>
 
+      {(p.rear_speakers !== undefined || p.bass_module !== undefined) && (
+        <div className="mt-3 border-t border-line pt-3 text-sm">
+          <p className="font-medium">{t("accessories")}</p>
+          <p className="text-muted">
+            {t("accessoriesRear")}: {p.rear_speakers ? t("connectedYes") : t("connectedNo")} · {t("accessoriesBass")}:{" "}
+            {p.bass_module ? t("connectedYes") : t("connectedNo")}
+          </p>
+          <p className="mt-1 text-xs text-muted">{t("accessoriesHint")}</p>
+        </div>
+      )}
+
       <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
         {p.cec_mode && (
           <label className="flex flex-col gap-1.5 text-sm">

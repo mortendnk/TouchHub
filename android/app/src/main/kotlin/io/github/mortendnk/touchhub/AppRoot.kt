@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speaker
@@ -63,6 +64,7 @@ private data class Tab(val route: String, val label: Int, val icon: ImageVector)
 private val tabs = listOf(
     Tab("speakers", R.string.nav_speakers, Icons.Outlined.Speaker),
     Tab("radio", R.string.nav_radio, Icons.Outlined.Radio),
+    Tab("music", R.string.nav_music, Icons.Outlined.LibraryMusic),
     Tab("scenes", R.string.nav_scenes, Icons.Outlined.AutoAwesome),
     Tab("manage", R.string.nav_manage, Icons.Outlined.Settings),
 )
@@ -140,6 +142,7 @@ fun AppRoot(settings: AppSettings, openTab: String?, onTabOpened: () -> Unit, vm
                 NavHost(nav, startDestination = "speakers", modifier = Modifier.fillMaxSize()) {
                     composable("speakers") { SpeakersScreen(wide = wide) }
                     composable("radio") { RadioScreen() }
+                    composable("music") { io.github.mortendnk.touchhub.feature.music.MusicScreen() }
                     composable("scenes") { ScenesScreen() }
                     composable("manage") {
                         ManageScreen(

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Phase 9: the rest of the Bose app
+- Music library: TouchHub music folder with upload, DLNA media servers of the network, play a folder or from a track as queue, NEXT/PREV move the queue (API, CLI, new web section "Musik", app tab "Musik").
+- Announcements now play over UPnP and restore the previous state on every speaker; `POST /announce` for several speakers (doorbell). `/speaker` is never used (it took a real ST20 offline).
+- TuneIn stations from old presets and the history play again (via TuneIn's public interface and the stream proxy).
+- Stereo pair for two SoundTouch 10, ST300 accessory state, Wi-Fi change, factory reset with backup and name confirmation, firmware approval in the web UI (confirmation word, revocable).
+- CLI finds speakers by part of their name ("Esszimmer").
+- Real-device tests: clock display, 12/24 h, brightness, auto-off, AUX name and Bluetooth pairing mode on the ST20, all restored.
+
 ### Phase 8: Bose app parity and extras
 - Speaker settings: display clock (on/off, 12/24 h, brightness, set time), auto-off, AUX input name, Wi-Fi and firmware details (API, CLI `settings`, web UI, app).
 - Bluetooth: pairing mode, switch to Bluetooth, forget paired devices; only offered on speakers with Bluetooth (not the ST30 Series I).

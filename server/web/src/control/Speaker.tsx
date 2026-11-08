@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Bell, Bluetooth, BluetoothSearching, Clock, History, Info, Trash2, Wifi } from "lucide-react";
+import { Bell, BellRing, Bluetooth, BluetoothSearching, Clock, History, Info, Speaker as SpeakerIcon, Trash2, Wifi } from "lucide-react";
 import { get, hasFeature, patch, post, type Device, type RecentItem, type Settings } from "../api";
-import { putDevice } from "../live";
+import { putDevice, sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
 import { Badge, Button, Card, Dialog, Empty, Field, IconButton, inputClass, run, toast } from "../ui";
 import { control, sourceLabel } from "./NowPlaying";
@@ -144,6 +144,7 @@ export function SpeakerSettings({ device }: { device: Device }) {
   };
 
   const chime = () => run(() => post<Device>(`/devices/${device.device_id}/notify`, {})).then((d) => d && putDevice(d));
+  const chimeAll = () => run(() => post("/announce", {})).then((r) => r && toast(t("announceAllDone")));
 
   return (
     <Card title={t("speakerSettings")}>
@@ -220,6 +221,9 @@ export function SpeakerSettings({ device }: { device: Device }) {
               <IconButton label={t("announce")} onClick={chime} disabled={!device.online}>
                 <Bell size={18} />
               </IconButton>
+              <IconButton label={t("announceAll")} onClick={chimeAll}>
+                <BellRing size={18} />
+              </IconButton>
               <span className="text-xs text-muted">{t("announceHint")}</span>
             </div>
           )}
@@ -254,6 +258,56 @@ export function SpeakerSettings({ device }: { device: Device }) {
               ))}
             </dl>
           </details>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// Stereo pair: two SoundTouch 10 play left and right.
+export function StereoCard({ device }: { device: Device }) {
+  const { t } = useT();
+  const live = useLive();
+  const [pair, setPair] = useState<{ paired: boolean; left?: string; right?: string } | null>(null);
+  const others = sortedDevices(live).filter((d) => d.device_id !== device.device_id && hasFeature(d, "stereo_pair"));
+  const [right, setRight] = useState("");
+
+  const load = () => run(() => get<{ paired: boolean; left?: string; right?: string }>(`/devices/${device.device_id}/stereo`)).then((p) => p && setPair(p));
+
+  useEffect(() => {
+    if (hasFeature(device, "stereo_pair") && device.online) load();
+  }, [device.device_id, device.online]);
+
+  if (!hasFeature(device, "stereo_pair")) return null;
+
+  const name = (id?: string) => (id && live.devices[id]?.name) || id || "";
+
+  return (
+    <Card title={t("stereo")}>
+      {pair?.paired ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>
+            {t("stereoLeft")}: {name(pair.left)} · {t("stereoRight")}: {name(pair.right)}
+          </span>
+          <Button onClick={async () => (await control(device, "/stereo")) && load()}>{t("stereoUnpair")}</Button>
+        </div>
+      ) : others.length === 0 ? (
+        <Empty>{t("stereoNeedsTwo")}</Empty>
+      ) : (
+        <div className="flex flex-wrap items-end gap-2 text-sm">
+          <Field label={`${t("stereoRight")} (${device.name} = ${t("stereoLeft")})`}>
+            <select className={inputClass} value={right} onChange={(e) => setRight(e.target.value)}>
+              <option value="">-</option>
+              {others.map((o) => (
+                <option key={o.device_id} value={o.device_id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Button variant="primary" disabled={!right} onClick={async () => (await control(device, "/stereo", { right })) && load()}>
+            <SpeakerIcon size={18} /> {t("stereoPair")}
+          </Button>
         </div>
       )}
     </Card>

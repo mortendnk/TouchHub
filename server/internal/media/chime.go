@@ -2,15 +2,64 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"math"
 	"net/http"
+	"os/exec"
 	"sync"
+	"time"
 )
 
 // ChimePath is where speakers fetch the built-in announcement gong. It needs
-// no API key: speakers cannot send one.
-const ChimePath = "/media/chime.wav"
+// no API key: speakers cannot send one. ChimeMP3Path is the same gong as
+// MP3 (made with ffmpeg once), which every speaker decodes.
+const (
+	ChimePath    = "/media/chime.wav"
+	ChimeMP3Path = "/media/chime.mp3"
+)
+
+var (
+	mp3Once sync.Once
+	mp3Data []byte
+)
+
+// ChimeMP3 converts the gong with ffmpeg; nil when ffmpeg is missing.
+func ChimeMP3(ffmpeg string) []byte {
+	mp3Once.Do(func() {
+		if ffmpeg == "" {
+			ffmpeg = "ffmpeg"
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+
+		cmd := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0", //nolint:gosec // configured binary
+			"-codec:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", "pipe:1")
+		cmd.Stdin = bytes.NewReader(Chime())
+
+		if out, err := cmd.Output(); err == nil && len(out) > 1000 {
+			mp3Data = out
+		}
+	})
+
+	return mp3Data
+}
+
+// ServeChimeMP3 answers GET /media/chime.mp3 (404 without ffmpeg).
+func ServeChimeMP3(ffmpeg string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data := ChimeMP3(ffmpeg)
+		if data == nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(data)
+	}
+}
 
 var (
 	chimeOnce sync.Once

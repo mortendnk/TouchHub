@@ -616,6 +616,139 @@ paths:
                     device_id: { type: string }
                     copied: { type: integer }
                     error: { type: string }
+  /devices/{id}/library/play:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [library]
+      summary: Play a library folder (from one track on) as queue over UPnP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, container]
+              properties:
+                source: { type: string, description: '"local" or a DLNA source ID' }
+                container: { type: string }
+                item: { type: string, description: Track to start with }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/queue:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [library]
+      summary: The play queue of a speaker
+      responses:
+        "200":
+          description: Queue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Queue" }
+    post:
+      tags: [library]
+      summary: Next, previous or stop (NEXT_TRACK/PREV_TRACK keys also move the queue)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [next, prev, stop] }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/stereo:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [devices]
+      summary: Stereo pair of a SoundTouch 10
+      responses:
+        "200":
+          description: Pair
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paired: { type: boolean }
+                  name: { type: string }
+                  left: { type: string }
+                  right: { type: string }
+    post:
+      tags: [devices]
+      summary: Pair this SoundTouch 10 (left) with another (right)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [right]
+              properties:
+                right: { type: string }
+                name: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [devices]
+      summary: Dissolve the stereo pair
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/wifi:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Add a Wi-Fi network to a configured speaker (needs confirm)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ssid, confirm]
+              properties:
+                ssid: { type: string }
+                password: { type: string }
+                security: { type: string, enum: [none, wep, wpa_or_wpa2, wpa2] }
+                confirm: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/factory-reset:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Back up, then reset the speaker to factory settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm_name]
+              properties:
+                confirm_name: { type: string, description: The speaker's exact name }
+      responses:
+        "200":
+          description: Reset sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  backup_id: { type: integer }
+                  next: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
   /radio/search:
     get:
       tags: [stations]
@@ -1028,6 +1161,150 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/QuietHours" }
         "400": { $ref: "#/components/responses/Error" }
+  /announce:
+    post:
+      tags: [devices]
+      summary: Announcement (gong or http URL) on several or all speakers; each returns to what it played
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_ids: { type: array, items: { type: string } }
+                url: { type: string }
+                volume: { type: integer }
+                message: { type: string }
+      responses:
+        "202":
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices: { type: array, items: { type: string } }
+  /library/sources:
+    get:
+      tags: [library]
+      summary: The TouchHub music folder and the DLNA servers of the network
+      parameters:
+        - { name: refresh, in: query, schema: { type: string }, description: Search the network again }
+      responses:
+        "200":
+          description: Sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    kind: { type: string, enum: [local, dlna] }
+                    writable: { type: boolean }
+  /library/browse:
+    get:
+      tags: [library]
+      summary: List a folder
+      parameters:
+        - { name: source, in: query, schema: { type: string } }
+        - { name: id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Folders and tracks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LibraryItem" }
+        "404": { $ref: "#/components/responses/Error" }
+  /library/upload:
+    post:
+      tags: [library]
+      summary: Upload audio files (multipart field "file") into a folder of the TouchHub library
+      parameters:
+        - { name: dir, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: array, items: { type: string, format: binary } }
+      responses:
+        "200":
+          description: Stored files
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LibraryItem" }
+        "400": { $ref: "#/components/responses/Error" }
+  /library/folder:
+    post:
+      tags: [library]
+      summary: Create a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                dir: { type: string }
+                name: { type: string }
+      responses:
+        "200":
+          description: Folder
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibraryItem" }
+  /library/item:
+    delete:
+      tags: [library]
+      summary: Delete a track or an empty folder
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+        "404": { $ref: "#/components/responses/Error" }
+  /firmware:
+    get:
+      tags: [system]
+      summary: Firmware files and per-device approvals (checkpoint 3)
+      responses:
+        "200": { $ref: "#/components/responses/Firmware" }
+  /firmware/approve:
+    post:
+      tags: [system]
+      summary: Approve one firmware file for one device; offered on its next update check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id, file, confirm]
+              properties:
+                device_id: { type: string }
+                file: { type: string }
+                confirm: { type: string, enum: [UPDATE] }
+      responses:
+        "200": { $ref: "#/components/responses/Firmware" }
+        "400": { $ref: "#/components/responses/Error" }
+  /firmware/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    delete:
+      tags: [system]
+      summary: Revoke an approval
+      responses:
+        "200": { $ref: "#/components/responses/Firmware" }
   /system/backup:
     post:
       tags: [system]
@@ -1227,6 +1504,31 @@ components:
           schema: { $ref: "#/components/schemas/MigrationResult" }
 
   schemas:
+    LibraryItem:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        container: { type: boolean }
+        artist: { type: string }
+        album: { type: string }
+        size: { type: integer }
+        mime: { type: string }
+    Queue:
+      type: object
+      properties:
+        active: { type: boolean }
+        position: { type: integer }
+        tracks:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              id: { type: string }
+              title: { type: string }
+              artist: { type: string }
+              album: { type: string }
     Settings:
       type: object
       properties:

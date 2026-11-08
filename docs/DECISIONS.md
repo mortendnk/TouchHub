@@ -113,15 +113,29 @@ After a phone at night set a speaker close to 100 % (fixed in phase 3), every vo
 ## D37: Features follow the device, not the model name
 Bluetooth controls appear only when the speaker lists a `BLUETOOTH` source; the SoundTouch 30 Series I has none, so it gets no Bluetooth card. The clock card needs the `clockDisplay` capability, announcements need the `NOTIFICATION` source on an `sm2` module (ST10, ST20/ST30 Series III, ST300). Anything a model does not report stays hidden in web UI and app and is refused by the API with 400.
 
-## D38: Announcements use the speaker's own notification channel
+## D38: Announcements use the speaker's own notification channel (superseded by D41)
 `POST /devices/{id}/notify` sends `/speaker` (play_info) with either a plain http URL or TouchHub's built-in gong (`/media/chime.wav`, synthesized in code, no third-party audio). The speaker plays it over the current content and resumes afterwards. No text-to-speech: that would need a cloud service. The volume passes the safety guard like every other volume.
 
 ## D39: TouchHub sets the speaker clocks
 The Bose cloud used to keep the clock of speakers with a display in sync; without it the ST20 reported `utcSyncTime=0`. The device manager sets the clock (`/clockTime`, UTC seconds) once a day for speakers with a clock display. The speaker keeps its own time zone setting.
 
-## D40: Bose app features left out on purpose
+## D40: Bose app features left out on purpose (revised by D42)
 - Music library (DLNA): needed the discontinued SoundTouch Music Server on a PC; both speakers report no media server. Local files play through the app (UPnP) instead.
 - Stereo pair (ST10 only) and the ST300 accessory pairing (bass module, rear speakers): no such hardware here to test against; the state is shown read-only.
 - Changing the Wi-Fi of a configured speaker: a typo takes the speaker off the network for good. Wi-Fi setup of new speakers in AP mode is in the app.
 - Factory reset, firmware updates from the app, ADAPTiQ and universal remote setup: done on the device itself; firmware only through checkpoint 3.
 - Spotify, Amazon Music, Deezer, Pandora, iHeart, SiriusXM, TuneIn accounts: they ran through the Bose cloud and cannot be emulated without the services' own partner access. Spotify Connect keeps working on the speakers directly.
+
+## D41: Announcements over UPnP with state restore
+The speakers' `/speaker` endpoint needs a genuine Bose developer `app_key`. Without one the real ST20 let the request hang for 40 s and then dropped off the network until it was power cycled. TouchHub therefore never calls `/speaker`. An announcement saves the speaker's now playing and volume, plays the clip over UPnP (gong as MP3 made with ffmpeg once, WAV as fallback, or any http URL), waits until the clip ends (at most 90 s) and restores: standby, the AUX/Bluetooth/TV source, or the previous content item, then the volume. This works on every model. A running queue ends, it cannot be resumed. `POST /announce` does this on several speakers at once (doorbell webhook).
+
+## D42: The left-out features after all
+On request the features of D40 were built, each with a safeguard:
+- Music library: a folder on the server (`library.dir`, upload through web UI and CLI) plus the DLNA servers of the network (SSDP search, ContentDirectory browsing). Speakers fetch local files through signed links (HMAC, key in the database) so the folder is not open to the LAN. A queue plays folder after folder track by track: TouchHub watches the speaker and starts the next track when it reports the end; NEXT/PREV keys move the queue.
+- TuneIn: old TuneIn presets and history entries play again. TouchHub asks TuneIn's public OPML interface for the stream when such a station is played (can be switched off with `media.tunein_disabled`) and plays it through its stream proxy.
+- Stereo pair for two SoundTouch 10 (`/addGroup` with LEFT/RIGHT roles), tested against fake ST10s only.
+- ST300 accessories: connection state of bass module and rear speakers is shown; pairing is a button on the accessory, there is no API for it.
+- Wi-Fi of a configured speaker: `confirm` is required; the speaker keeps its other networks.
+- Factory reset: the request must carry the speaker's exact name; TouchHub stores a backup first and refuses to reset if that fails.
+- Firmware approval in the web UI: one device, one file, confirmation word `UPDATE`; revocable. Checkpoint 3 stays: nothing is approved without the owner.
+- Still impossible: ADAPTiQ and universal remote setup (no API, done with the remote and the ADAPTiQ headset), Amazon Music, Deezer, Pandora, iHeart, SiriusXM (need the services' partner access through the Bose cloud). Spotify Connect keeps working on the speakers directly.

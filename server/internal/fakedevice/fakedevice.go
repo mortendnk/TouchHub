@@ -161,21 +161,26 @@ type State struct {
 	DSP         DSP
 	SpeakerPlay []string // URLs sent to /speaker (ST10)
 	AVTransport string   // last SetAVTransportURI
+	AVTitle     string   // title from its DIDL metadata
+	UPnPPlays   []string // every URL started over UPnP
 	Extras      Extras
 }
 
 // Extras is the state behind the speaker settings of the former Bose app.
 type Extras struct {
-	BTPairing   bool   // in Bluetooth pairing mode
-	BTPaired    bool   // a phone is paired (BLUETOOTH source READY)
-	BTClears    int    // calls of /clearBluetoothPaired
-	ClockOn     bool   // display clock enabled
-	ClockFormat string // TIME_FORMAT_24HOUR_ID ...
-	Brightness  int
-	ClockUTC    int64 // last time set via /clockTime
-	PowerSaving bool  // auto-off
-	AuxLabel    string
-	Recents     []ContentItem // newest first
+	BTPairing     bool   // in Bluetooth pairing mode
+	BTPaired      bool   // a phone is paired (BLUETOOTH source READY)
+	BTClears      int    // calls of /clearBluetoothPaired
+	ClockOn       bool   // display clock enabled
+	ClockFormat   string // TIME_FORMAT_24HOUR_ID ...
+	Brightness    int
+	ClockUTC      int64 // last time set via /clockTime
+	PowerSaving   bool  // auto-off
+	AuxLabel      string
+	Recents       []ContentItem // newest first
+	Group         string        // stereo pair XML (ST10)
+	WiFiProfiles  []string
+	FactoryResets int
 }
 
 // Device is a running fake SoundTouch speaker.

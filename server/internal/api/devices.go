@@ -184,7 +184,11 @@ func (s *Server) sendKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.control(w, r, func(_ context.Context, id string, _ devices.State) error {
+	s.control(w, r, func(ctx context.Context, id string, _ devices.State) error {
+		if handled, err := s.queueKey(ctx, id, key); handled {
+			return err
+		}
+
 		c, err := s.Devices.Client(id)
 		if err != nil {
 			return err

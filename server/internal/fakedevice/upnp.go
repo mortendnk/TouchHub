@@ -47,15 +47,22 @@ func (d *Device) avTransportControl(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "SetAVTransportURI":
 		var env struct {
-			URI string `xml:"Body>SetAVTransportURI>CurrentURI"`
+			URI  string `xml:"Body>SetAVTransportURI>CurrentURI"`
+			Meta string `xml:"Body>SetAVTransportURI>CurrentURIMetaData"`
 		}
 		if err := xml.Unmarshal(body, &env); err != nil || env.URI == "" {
 			soapFault(w, 402, "Invalid Args")
 			return
 		}
 
+		var didl struct {
+			Title string `xml:"item>title"`
+		}
+		_ = xml.Unmarshal([]byte(env.Meta), &didl)
+
 		d.mu.Lock()
 		d.state.AVTransport = env.URI
+		d.state.AVTitle = didl.Title
 		d.mu.Unlock()
 	case "Play":
 		d.mu.Lock()
@@ -66,7 +73,13 @@ func (d *Device) avTransportControl(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		d.play(ContentItem{Source: "UPNP", SourceAccount: "UPnPUserName", Location: d.state.AVTransport, ItemName: d.state.AVTransport})
+		name := d.state.AVTitle
+		if name == "" {
+			name = d.state.AVTransport
+		}
+
+		d.play(ContentItem{Source: "UPNP", SourceAccount: "UPnPUserName", Location: d.state.AVTransport, ItemName: name})
+		d.state.UPnPPlays = append(d.state.UPnPPlays, d.state.AVTransport)
 		ev := "<nowPlayingUpdated>" + d.nowPlayingXML() + "</nowPlayingUpdated>"
 		d.mu.Unlock()
 		d.emit(ev)
@@ -94,4 +107,13 @@ func soapFault(w http.ResponseWriter, code int, desc string) {
 	_, _ = fmt.Fprintf(w, `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault>`+
 		`<faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0">`+
 		`<errorCode>%d</errorCode><errorDescription>%s</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>`, code, desc)
+}
+
+// FinishTrack simulates the end of the track the UPnP renderer plays.
+func (d *Device) FinishTrack() {
+	d.mu.Lock()
+	d.state.PlayStatus = "STOP_STATE"
+	ev := "<nowPlayingUpdated>" + d.nowPlayingXML() + "</nowPlayingUpdated>"
+	d.mu.Unlock()
+	d.emit(ev)
 }

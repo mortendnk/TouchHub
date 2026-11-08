@@ -320,3 +320,21 @@ data class QuietHoursState(
     val active: Boolean = false,
     @SerialName("max_volume_now") val maxVolumeNow: Int = 100,
 )
+
+@Serializable
+data class LibrarySource(val id: String = "", val name: String = "", val kind: String = "local", val writable: Boolean = false)
+
+@Serializable
+data class LibraryItem(
+    val id: String = "",
+    val title: String = "",
+    val container: Boolean = false,
+    val artist: String? = null,
+    val album: String? = null,
+)
+
+@Serializable
+data class QueueTrack(val id: String = "", val title: String = "", val artist: String? = null)
+
+@Serializable
+data class QueueState(val active: Boolean = false, val position: Int = 0, val tracks: List<QueueTrack> = emptyList())

@@ -53,6 +53,6 @@ func newApp(out io.Writer) *cli.App {
 			apikeyCommand(),
 			passwordCommand(),
 			updateCommand(),
-		}, append(append(controlCommands(), proCommands()...), extraCommands()...)...),
+		}, append(append(append(controlCommands(), proCommands()...), extraCommands()...), libraryCommands()...)...),
 	}
 }

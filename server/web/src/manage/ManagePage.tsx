@@ -6,6 +6,7 @@ import { Backups, Migration } from "./Migration";
 import { APIKeys, CustomStream, Logs, Password, SystemInfo } from "./System";
 import { AppSetup } from "./AppSetup";
 import { QuietHours } from "./QuietHours";
+import { DeviceTools, FirmwareCard } from "./Advanced";
 
 export function ManagePage() {
   const { t } = useT();
@@ -26,6 +27,8 @@ export function ManagePage() {
         <Card title={t("backups")}>
           <Backups />
         </Card>
+        <DeviceTools />
+        <FirmwareCard />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <SystemInfo />

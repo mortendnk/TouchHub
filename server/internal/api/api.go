@@ -16,6 +16,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/events"
+	"github.com/mortendnk/touchhub/server/internal/library"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/migrate"
 	"github.com/mortendnk/touchhub/server/internal/safety"
@@ -53,6 +54,16 @@ type Server struct {
 	Log       *slog.Logger
 	// Safety caps volumes: maximum, step limit and quiet hours.
 	Safety *safety.Guard
+	// Library and Player: music folder, DLNA servers and play queues.
+	Library        *library.Library
+	Player         *library.Player
+	MaxUploadBytes int64
+	// TuneIn resolves old TuneIn stations; nil disables it.
+	TuneIn *media.TuneIn
+	// FFmpeg converts the announcement gong to MP3.
+	FFmpeg string
+	// FirmwareDir holds .stu files for approved updates.
+	FirmwareDir string
 	// Metrics enables /metrics; MetricsPublic serves it without API key.
 	Metrics       bool
 	MetricsPublic bool
@@ -118,6 +129,14 @@ func (s *Server) Mount(r chi.Router) {
 				r.Post("/notify", s.notify)
 				r.Post("/party", s.party)
 				r.Post("/presets/copy", s.copyPresets)
+				r.Post("/library/play", s.libraryPlay)
+				r.Get("/queue", s.getQueue)
+				r.Post("/queue", s.queueAction)
+				r.Get("/stereo", s.getStereo)
+				r.Post("/stereo", s.createStereo)
+				r.Delete("/stereo", s.deleteStereo)
+				r.Post("/wifi", s.setWiFi)
+				r.Post("/factory-reset", s.factoryReset)
 			})
 
 			r.Get("/radio/search", s.radioSearch)
@@ -157,6 +176,15 @@ func (s *Server) Mount(r chi.Router) {
 
 			r.Get("/system/health", s.systemHealth)
 			r.Get("/system/quiet-hours", s.getQuietHours)
+			r.Post("/announce", s.announceMany)
+			r.Get("/library/sources", s.librarySources)
+			r.Get("/library/browse", s.libraryBrowse)
+			r.Post("/library/upload", s.libraryUpload)
+			r.Post("/library/folder", s.libraryFolder)
+			r.Delete("/library/item", s.libraryDelete)
+			r.Get("/firmware", s.firmwareState)
+			r.Post("/firmware/approve", s.firmwareApprove)
+			r.Delete("/firmware/{id}", s.firmwareRevoke)
 			r.Put("/system/quiet-hours", s.putQuietHours)
 			r.Post("/system/backup", s.systemBackup)
 			r.Get("/system/backups", s.systemBackups)

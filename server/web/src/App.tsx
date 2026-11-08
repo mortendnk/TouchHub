@@ -9,6 +9,7 @@ import { Logo } from "./Logo";
 import { useInstall } from "./install";
 import { ControlPage } from "./control/ControlPage";
 import { ManagePage } from "./manage/ManagePage";
+import { MusicPage } from "./music/MusicPage";
 
 type Theme = "auto" | "light" | "dark";
 
@@ -79,7 +80,7 @@ export function App() {
   if (auth.setup_required) return <Setup onDone={checkAuth} />;
   if (!auth.authenticated) return <Login onDone={checkAuth} />;
 
-  const section = path.startsWith("/manage") ? "manage" : "control";
+  const section = path.startsWith("/manage") ? "manage" : path.startsWith("/music") ? "music" : "control";
   const deviceId = path.startsWith("/control/") ? decodeURIComponent(path.slice("/control/".length)) : undefined;
 
   const logout = async () => {
@@ -107,7 +108,7 @@ export function App() {
         </a>
 
         <nav className="flex rounded-full bg-surface2 p-1 text-sm sm:ml-2">
-          {(["control", "manage"] as const).map((s) => (
+          {(["control", "music", "manage"] as const).map((s) => (
             <a
               key={s}
               href={`/${s}`}
@@ -151,7 +152,7 @@ export function App() {
         </div>
       </header>
 
-      <main>{section === "manage" ? <ManagePage /> : <ControlPage deviceId={deviceId} navigate={navigate} />}</main>
+      <main>{section === "manage" ? <ManagePage /> : section === "music" ? <MusicPage /> : <ControlPage deviceId={deviceId} navigate={navigate} />}</main>
       <Toasts />
     </div>
   );

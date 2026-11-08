@@ -4,10 +4,13 @@ import io.github.mortendnk.touchhub.model.Backup
 import io.github.mortendnk.touchhub.model.Device
 import io.github.mortendnk.touchhub.model.Group
 import io.github.mortendnk.touchhub.model.Health
+import io.github.mortendnk.touchhub.model.LibraryItem
+import io.github.mortendnk.touchhub.model.LibrarySource
 import io.github.mortendnk.touchhub.model.LogEntry
 import io.github.mortendnk.touchhub.model.MigrationResult
 import io.github.mortendnk.touchhub.model.QuietHours
 import io.github.mortendnk.touchhub.model.QuietHoursState
+import io.github.mortendnk.touchhub.model.QueueState
 import io.github.mortendnk.touchhub.model.RecentItem
 import io.github.mortendnk.touchhub.model.ScanResult
 import io.github.mortendnk.touchhub.model.Scene
@@ -97,6 +100,15 @@ data class SettingsRequest(
 data class BluetoothRequest(val action: String)
 
 @Serializable
+data class LibraryPlayRequest(val source: String, val container: String, val item: String? = null)
+
+@Serializable
+data class QueueRequest(val action: String)
+
+@Serializable
+data class AnnounceRequest(@SerialName("device_ids") val deviceIds: List<String>? = null, val volume: Int? = null)
+
+@Serializable
 data class IndexRequest(val index: Int)
 
 @Serializable
@@ -171,5 +183,11 @@ interface TouchHubApi {
     @GET("backups") suspend fun backups(@Query("device_id") deviceId: String? = null): List<Backup>
     @POST("system/backup") suspend fun backupNow(): OkResponse
     @GET("system/quiet-hours") suspend fun quietHours(): QuietHoursState
+    @POST("announce") suspend fun announce(@Body body: AnnounceRequest): Map<String, List<String>>
+    @GET("library/sources") suspend fun librarySources(@Query("refresh") refresh: String? = null): List<LibrarySource>
+    @GET("library/browse") suspend fun libraryBrowse(@Query("source") source: String, @Query("id") id: String): List<LibraryItem>
+    @POST("devices/{id}/library/play") suspend fun libraryPlay(@Path("id") id: String, @Body body: LibraryPlayRequest): Device
+    @GET("devices/{id}/queue") suspend fun queue(@Path("id") id: String): QueueState
+    @POST("devices/{id}/queue") suspend fun queueAction(@Path("id") id: String, @Body body: QueueRequest): Device
     @PUT("system/quiet-hours") suspend fun setQuietHours(@Body body: QuietHours): QuietHoursState
 }

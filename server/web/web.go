@@ -16,7 +16,7 @@ var dist embed.FS
 // Client-side routes of the single page app; everything else that is not a
 // file in dist/ stays a 404 so speakers calling unknown cloud paths do not
 // receive HTML.
-var appRoutes = map[string]bool{"": true, "control": true, "manage": true, "login": true, "setup": true}
+var appRoutes = map[string]bool{"": true, "control": true, "manage": true, "music": true, "login": true, "setup": true}
 
 // Handler serves the UI. When the UI was not built (go build without
 // `make web`), it answers with a short hint instead.

@@ -40,5 +40,12 @@ Plain reads used by TouchHub: `/info`, `/now_playing`, `/volume`, `/bass`, `/bas
 
 Read on both speakers: `/clockDisplay` `<clockConfig timezoneInfo="Europe/Berlin" userEnable="false" timeFormat="TIME_FORMAT_24HOUR_ID" brightnessLevel="70" .../>` (also on the ST300, which has no display), `/systemtimeout` `powersaving_enabled=true`, `/bluetoothInfo` only the adapter MAC (no paired list), `/balance` `balanceAvailable=false`, `/listMediaServers` empty, `/language` 2. `/clockTime` month is 0-based (`month="10"` in November). The ST20 had `utcSyncTime="0"` (clock never synced since the cloud shutdown, D39). Only the ST300 knows `/systemtimeoutcontrol` (`autopowerdown`, `screensaver`).
 
+## /speaker needs a Bose app_key (2026-11-08)
+`POST /speaker` with a `play_info` (clip URL, made-up `app_key`) hung for 40 s on the real ST20 without playing; a second try with an MP3 stream hung for 15 s. Shortly after, the ST20 dropped off the network completely (no ping) until it was power cycled. TouchHub never calls `/speaker` (D41). UPnP playback (`SetAVTransportURI` + `Play` on port 8091) of the same WAV switched the ST20 to `UPNP`.
+
+Bluetooth: in pairing mode `now_playing` has `source="BLUETOOTH"`, `playStatus` `INVALID_PLAY_STATUS` and `<connectionStatusInfo status="DISCOVERABLE" deviceName="" />`.
+
+DLNA on this LAN: SSDP finds the media server of a Sonos Beam (`192.168.178.61`); its root lists Attributes, Music Shares, Saved Queues, Internet Radio, Favorites, Queues. No FRITZ!Box media server is active.
+
 ## Discovery on this LAN
 SSDP finds both devices, mDNS finds none, the /24 subnet scan finds both.

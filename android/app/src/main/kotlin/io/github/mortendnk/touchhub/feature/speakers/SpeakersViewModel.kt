@@ -102,6 +102,7 @@ class SpeakersViewModel @Inject constructor(
 
     fun party(d: Device) = run { repo.party(d.deviceId) }
     fun chime(d: Device) = run { repo.chime(d.deviceId) }
+    fun chimeAll() = run { repo.server()?.api?.announce(io.github.mortendnk.touchhub.network.AnnounceRequest()) }
     fun copyPresets(d: Device, targets: List<String>) = run {
         val failed = repo.copyPresets(d.deviceId, targets).filter { it.error != null }
         if (failed.isNotEmpty()) error(failed.joinToString { it.error.orEmpty() })

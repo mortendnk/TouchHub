@@ -38,7 +38,18 @@ type Config struct {
 
 	Media struct {
 		FFmpeg string `yaml:"ffmpeg"` // path to ffmpeg, default "ffmpeg"
+		// TuneInDisabled stops resolving old TuneIn stations through TuneIn.
+		TuneInDisabled bool `yaml:"tunein_disabled"`
 	} `yaml:"media"`
+
+	Library struct {
+		// Dir is the music folder, default <data_dir>/music.
+		Dir string `yaml:"dir"`
+		// DLNADisabled stops searching the network for media servers.
+		DLNADisabled bool `yaml:"dlna_disabled"`
+		// MaxUploadMB limits one uploaded file (default 500).
+		MaxUploadMB int `yaml:"max_upload_mb"`
+	} `yaml:"library"`
 
 	Safety struct {
 		// MaxVolume caps every volume set through TouchHub (1-100).
@@ -116,6 +127,14 @@ func Load(path string) (Config, error) {
 
 	if c.SWUpdate.FirmwareDir == "" {
 		c.SWUpdate.FirmwareDir = filepath.Join(c.DataDir, "firmware")
+	}
+
+	if c.Library.Dir == "" {
+		c.Library.Dir = filepath.Join(c.DataDir, "music")
+	}
+
+	if c.Library.MaxUploadMB <= 0 {
+		c.Library.MaxUploadMB = 500
 	}
 
 	return c, c.Validate()

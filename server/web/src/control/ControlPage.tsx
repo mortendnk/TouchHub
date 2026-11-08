@@ -10,7 +10,7 @@ import { Radio } from "./Radio";
 import { Scenes } from "./Scenes";
 import { Soundbar } from "./Soundbar";
 import { Timers } from "./Timers";
-import { BluetoothCard, Recents, SpeakerSettings } from "./Speaker";
+import { BluetoothCard, Recents, SpeakerSettings, StereoCard } from "./Speaker";
 
 export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigate: (to: string) => void }) {
   const { t } = useT();
@@ -57,6 +57,7 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
             <Scenes />
             <Timers device={current} />
             <Groups device={current} />
+            <StereoCard device={current} />
             <BluetoothCard device={current} />
             <SpeakerSettings device={current} />
           </div>

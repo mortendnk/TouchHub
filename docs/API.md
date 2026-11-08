@@ -38,6 +38,12 @@ under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli
 | Announcements | `POST /devices/{id}/notify` (gong or http URL; also a webhook for doorbells) | `notify` |
 | Everywhere, copy | `POST /devices/{id}/party`, `POST /devices/{id}/presets/copy` | `party`, `preset copy` |
 | Quiet hours | `GET/PUT /system/quiet-hours` | `quiet-hours` |
+| Music library | `GET /library/sources`, `GET /library/browse`, `POST /library/upload`, `POST /library/folder`, `DELETE /library/item`, `POST /devices/{id}/library/play` | `library sources/ls/upload/play` |
+| Queue | `GET/POST /devices/{id}/queue` (next, prev, stop) | `queue` |
+| Announcement on many | `POST /announce` | `announce` |
+| Stereo pair (ST10) | `GET/POST/DELETE /devices/{id}/stereo` | `stereo` |
+| Wi-Fi, reset | `POST /devices/{id}/wifi`, `POST /devices/{id}/factory-reset` | `wifi`, `factory-reset` |
+| Firmware | `GET /firmware`, `POST /firmware/approve`, `DELETE /firmware/{id}` | `firmware approve/revoke` (on the server) |
 | Scenes | `GET/POST /scenes`, `POST /scenes/tv-mode`, `PUT/DELETE /scenes/{id}`, `POST /scenes/{id}/run` (webhook) | `scene list/run/tv-mode/delete` |
 | Groups | `GET/POST /groups`, `PUT/DELETE /groups/{id}`, `POST /groups/{id}/{apply,dissolve,volume}` | `group ...` |
 | Migration | `POST /migration/{scan,start,verify,revert,presets}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |

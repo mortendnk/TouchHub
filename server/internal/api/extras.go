@@ -291,6 +291,10 @@ func (s *Server) readRecents(id string) ([]RecentItem, []models.RecentsResponseI
 					item.Name = rs.Name
 				}
 			}
+		case "TUNEIN":
+			if sid, ok := media.TuneInStationID(ci.Location); ok && s.TuneIn != nil {
+				item.Playable, item.StreamURL = true, "tunein:"+sid
+			}
 		case "AUX", "BLUETOOTH", "PRODUCT":
 			item.Playable = true
 			if item.Name == "" || item.Name == ci.Source {
@@ -350,11 +354,17 @@ func (s *Server) playRecent(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
-		if it.Source != "LOCAL_INTERNET_RADIO" {
+		var st store.Station
+
+		switch it.Source {
+		case "LOCAL_INTERNET_RADIO":
+			st, err = s.stationFor(ctx, it)
+		case "TUNEIN":
+			st, err = s.tuneInStation(ctx, strings.TrimPrefix(it.StreamURL, "tunein:"), it.Name)
+		default:
 			return c.SelectSource(it.Source, it.SourceAccount)
 		}
 
-		st, err := s.stationFor(ctx, it)
 		if err != nil {
 			return err
 		}
@@ -408,32 +418,11 @@ func (s *Server) notify(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.control(w, r, func(ctx context.Context, id string, st devices.State) error {
-		if !st.Profile.Has(devices.FeatureTTS) {
-			return fmt.Errorf("%w: this speaker cannot play announcements", errBadRequest)
-		}
+	clip, mime, _ := s.clipURL(req.URL)
 
-		c, err := s.Devices.Client(id)
-		if err != nil {
-			return err
-		}
-
-		src := req.URL
-		if src == "" {
-			src = strings.TrimSuffix(s.PublicURL, "/") + media.ChimePath
-		}
-
-		msg := req.Message
-		if msg == "" {
-			msg = "TouchHub"
-		}
-
-		var vol []int
-		if req.Volume != nil {
-			vol = append(vol, s.safeVolume(ctx, st, *req.Volume))
-		}
-
-		return c.PlayURL(src, "TouchHub", "TouchHub", msg, "announcement", vol...)
+	s.control(w, r, func(_ context.Context, id string, _ devices.State) error {
+		go s.announce(id, clip, mime, firstNonEmpty(req.Message, "TouchHub"), req.Volume)
+		return nil
 	})
 }
 
@@ -533,6 +522,19 @@ func (s *Server) copyPresetsTo(ctx context.Context, presets *models.Presets, fro
 		}
 
 		ci := p.ContentItem
+
+		if ci.Source == "TUNEIN" && s.TuneIn != nil {
+			station, err := s.tuneInStation(ctx, ci.Location, ci.ItemName)
+			if err != nil {
+				return fmt.Errorf("preset %d: %w", p.ID, err)
+			}
+
+			if !hasInternetRadio(st) {
+				return errNoRadioSource
+			}
+
+			ci = media.StationContentItem(s.PublicURL, station)
+		}
 
 		if ci.Source == "LOCAL_INTERNET_RADIO" {
 			if !hasInternetRadio(st) {

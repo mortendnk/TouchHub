@@ -125,6 +125,10 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
                     Icon(Icons.Outlined.Notifications, null)
                     Text(stringResource(R.string.chime), Modifier.padding(start = 8.dp))
                 }
+                TextButton(onClick = { vm.chimeAll() }) {
+                    Icon(Icons.Outlined.Notifications, null)
+                    Text(stringResource(R.string.chime_all), Modifier.padding(start = 8.dp))
+                }
             }
             if (server && others.isNotEmpty() && d.presets.isNotEmpty()) {
                 TextButton(onClick = { copying = true }) {

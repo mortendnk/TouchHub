@@ -23,6 +23,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/library"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
@@ -37,6 +38,8 @@ type env struct {
 	dev2   *fakedevice.Device
 	guard  *safety.Guard
 	clock  *time.Time // what the guard believes is now; noon by default
+	lib    *library.Library
+	fwDir  string
 }
 
 func newEnv(t *testing.T) *env {
@@ -49,8 +52,10 @@ func newEnv(t *testing.T) *env {
 
 	t.Cleanup(func() { _ = st.Close() })
 
-	start := func(id, name string) *fakedevice.Device {
-		d, err := fakedevice.Start(fakedevice.Config{Model: "ST20", DeviceID: id, Name: name})
+	// UPnP is always addressed on port 8091, so each fake gets its own
+	// loopback address.
+	start := func(id, name, ip string) *fakedevice.Device {
+		d, err := fakedevice.Start(fakedevice.Config{Model: "ST20", DeviceID: id, Name: name, HTTPListen: ip + ":0", UPnPListen: ip + ":8091"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,8 +65,8 @@ func newEnv(t *testing.T) *env {
 		return d
 	}
 
-	dev1 := start("AAAAAAAAAAA1", "Kitchen")
-	dev2 := start("AAAAAAAAAAA2", "Bath")
+	dev1 := start("AAAAAAAAAAA1", "Kitchen", "127.0.0.71")
+	dev2 := start("AAAAAAAAAAA2", "Bath", "127.0.0.72")
 
 	rb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `[{"name":"Test FM","url_resolved":"http://example.invalid/test","codec":"MP3","bitrate":128}]`)
@@ -81,8 +86,26 @@ func newEnv(t *testing.T) *env {
 	guard := &safety.Guard{Store: st, Location: time.UTC, MaxVolume: 80, MaxVolumeStep: 20, Now: func() time.Time { return now }}
 	mgr.Safety = guard
 
+	tunein := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/Tune.ashx") {
+			_, _ = io.WriteString(w, `{"head":{"status":"200"},"body":[{"element":"audio","url":"http://stream.example.invalid/bigfm.mp3","media_type":"mp3"}]}`)
+			return
+		}
+
+		_, _ = io.WriteString(w, `{"head":{"status":"200"},"body":[{"element":"station","name":"bigFM","logo":"http://example.invalid/logo.png"}]}`)
+	}))
+	t.Cleanup(tunein.Close)
+
+	lib := &library.Library{
+		Local:  &library.Local{Dir: t.TempDir(), PublicURL: "http://hub.test:8000", Secret: []byte("test")},
+		Search: func(context.Context) ([]library.Server, error) { return nil, nil },
+	}
+	fwDir := t.TempDir()
+
 	r := chi.NewRouter()
 	(&api.Server{
+		Library: lib, Player: &library.Player{Devices: mgr, Poll: 50 * time.Millisecond}, MaxUploadBytes: 1 << 20,
+		TuneIn: &media.TuneIn{BaseURL: tunein.URL}, FirmwareDir: fwDir,
 		Scenes: &automation.Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond, Safety: guard},
 		Store:  st, Devices: mgr, Hub: hub, Radio: &media.RadioBrowser{BaseURL: rb.URL},
 		Streams: &media.StreamProxy{Store: st, Titles: &media.TitleBoard{}}, PublicURL: "http://hub.test:8000", Version: "test",
@@ -99,7 +122,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	return &env{t: t, srv: srv, key: key, client: srv.Client(), dev1: dev1, dev2: dev2, guard: guard, clock: &now}
+	return &env{t: t, srv: srv, key: key, client: srv.Client(), dev1: dev1, dev2: dev2, guard: guard, clock: &now, lib: lib, fwDir: fwDir}
 }
 
 // do sends a request with the admin key and decodes the JSON answer.

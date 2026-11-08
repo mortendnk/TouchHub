@@ -21,7 +21,7 @@ const (
 	FeatureAirPlay     Feature = "airplay"
 	FeatureUPnP        Feature = "upnp"
 	FeatureClock       Feature = "clock_display"
-	FeatureTTS         Feature = "tts"          // ST10 /speaker
+	FeatureTTS         Feature = "tts"          // announcements (UPnP)
 	FeatureStereoPair  Feature = "stereo_pair"  // ST10 L/R pair
 	FeatureTV          Feature = "tv"           // ST300 PRODUCT/TV
 	FeatureHDMI        Feature = "hdmi"         // HDMI assignment
@@ -108,11 +108,9 @@ func ProfileFor(info *models.DeviceInfo, caps *models.Capabilities, sources *mod
 		}
 	}
 
-	// Announcements (/speaker) need the NOTIFICATION source; the ST30
-	// Series I and other "scm" module speakers list it without supporting it.
-	if p.Key == "st10" {
-		p.add(FeatureTTS)
-	}
+	// Announcements play over UPnP with state restore, so every speaker can
+	// (the speakers' own /speaker endpoint needs a Bose developer key).
+	p.add(FeatureTTS)
 
 	if sources != nil {
 		for _, s := range sources.SourceItem {
@@ -121,8 +119,6 @@ func ProfileFor(info *models.DeviceInfo, caps *models.Capabilities, sources *mod
 				p.add(FeatureAUX)
 			case s.Source == "BLUETOOTH":
 				p.add(FeatureBluetooth)
-			case s.Source == "NOTIFICATION" && info != nil && info.ModuleType == "sm2":
-				p.add(FeatureTTS)
 			case s.Source == "AIRPLAY":
 				p.add(FeatureAirPlay)
 			case s.Source == "PRODUCT" && s.SourceAccount == "TV":

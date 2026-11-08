@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/config"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/events"
+	"github.com/mortendnk/touchhub/server/internal/library"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/migrate"
 	"github.com/mortendnk/touchhub/server/internal/safety"
@@ -44,6 +46,8 @@ type App struct {
 	Scenes    *automation.Runner
 	Backups   *automation.Backups
 	Safety    *safety.Guard
+	Library   *library.Library
+	Player    *library.Player
 	Started   time.Time
 }
 
@@ -127,6 +131,18 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 	}
 	a.Devices.Safety = a.Safety
 	a.Scenes = &automation.Runner{Devices: a.Devices, Store: st, PublicURL: public, Safety: a.Safety, Log: log}
+	secret, err := librarySecret(context.Background(), st)
+	if err != nil {
+		return nil, err
+	}
+
+	a.Library = &library.Library{Local: &library.Local{Dir: cfg.Library.Dir, PublicURL: public, Secret: secret}}
+	if cfg.Library.DLNADisabled {
+		a.Library.Search = func(context.Context) ([]library.Server, error) { return nil, nil }
+	}
+
+	a.Player = &library.Player{Devices: a.Devices, Log: log.With("component", "queue")}
+
 	a.Backups = &automation.Backups{Store: st, DataDir: cfg.DataDir, Log: log.With("component", "backup")}
 
 	// A new ICY title changes now playing of every speaker on that station.
@@ -177,11 +193,16 @@ func (a *App) Router() http.Handler {
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
 		Safety:  a.Safety,
+		Library: a.Library, Player: a.Player, MaxUploadBytes: int64(a.Config.Library.MaxUploadMB) << 20,
+		TuneIn: a.tuneIn(), FFmpeg: a.Config.Media.FFmpeg, FirmwareDir: a.Config.SWUpdate.FirmwareDir,
 		Metrics: a.Config.Metrics.Enabled, MetricsPublic: a.Config.Metrics.Public,
 	}).Mount(r)
 	a.Streams.Mount(r)
 	// Fetched by speakers for announcements; they cannot send an API key.
 	r.Get(media.ChimePath, media.ServeChime)
+	r.Get(media.ChimeMP3Path, media.ServeChimeMP3(a.Config.Media.FFmpeg))
+	// Signed track links for the speakers (no API key possible).
+	r.Get(library.TrackPath+"*", a.Library.Local.ServeTrack)
 	a.Cloud.Mount(r)
 
 	r.NotFound(web.Handler().ServeHTTP)
@@ -199,4 +220,28 @@ func securityHeaders(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (a *App) tuneIn() *media.TuneIn {
+	if a.Config.Media.TuneInDisabled {
+		return nil
+	}
+
+	return &media.TuneIn{}
+}
+
+// librarySecret is the key for signed track links, created once.
+func librarySecret(ctx context.Context, st *store.Store) ([]byte, error) {
+	if v, err := st.GetSetting(ctx, "library_secret"); err == nil && len(v) == 64 {
+		if b, err := hex.DecodeString(v); err == nil {
+			return b, nil
+		}
+	}
+
+	b := library.NewSecret()
+	if err := st.SetSetting(ctx, "library_secret", hex.EncodeToString(b)); err != nil {
+		return nil, err
+	}
+
+	return b, nil
 }

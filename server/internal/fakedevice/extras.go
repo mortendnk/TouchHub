@@ -2,6 +2,7 @@ package fakedevice
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -42,6 +43,26 @@ func (d *Device) registerExtras(mux *http.ServeMux, get func(string, func() stri
 			t.Unix(), d.state.Extras.ClockFormat, d.state.Extras.Brightness, d.state.Extras.ClockUTC,
 			t.Year(), int(t.Month())-1, t.Day(), int(t.Weekday()), t.Hour(), t.Minute(), t.Second())
 	})
+
+	mux.HandleFunc("POST /addWirelessProfile", d.postWirelessProfile)
+	mux.HandleFunc("GET /factoryDefault", d.getFactoryDefault)
+
+	if d.profile.LRStereoCapable {
+		get("/getGroup", func() string {
+			if d.state.Extras.Group == "" {
+				return "<group />"
+			}
+
+			return d.state.Extras.Group
+		})
+		mux.HandleFunc("POST /addGroup", d.postAddGroup)
+		mux.HandleFunc("GET /removeGroup", func(w http.ResponseWriter, _ *http.Request) {
+			d.mu.Lock()
+			d.state.Extras.Group = ""
+			d.mu.Unlock()
+			writeXML(w, http.StatusOK, "<group />")
+		})
+	}
 
 	if d.profile.ClockDisplay {
 		mux.HandleFunc("POST /clockDisplay", d.postClockDisplay)
@@ -199,4 +220,51 @@ func (d *Device) postClockTime(w http.ResponseWriter, r *http.Request) {
 	d.mu.Unlock()
 
 	d.okStatus(w, "/clockTime")
+}
+
+func (d *Device) postWirelessProfile(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		Profile struct {
+			SSID     string `xml:"ssid,attr"`
+			Password string `xml:"password,attr"`
+			Security string `xml:"securityType,attr"`
+		} `xml:"profile"`
+	}
+	if err := decode(r, &v); err != nil || v.Profile.SSID == "" {
+		d.badRequest(w)
+		return
+	}
+
+	d.mu.Lock()
+	d.state.Extras.WiFiProfiles = append(d.state.Extras.WiFiProfiles, v.Profile.SSID)
+	d.mu.Unlock()
+
+	d.okStatus(w, "/addWirelessProfile")
+}
+
+func (d *Device) getFactoryDefault(w http.ResponseWriter, _ *http.Request) {
+	d.mu.Lock()
+	d.state.Presets = [6]*Preset{}
+	d.state.Name = "Bose SoundTouch"
+	d.state.Extras.FactoryResets++
+	d.mu.Unlock()
+
+	d.okStatus(w, "/factoryDefault")
+}
+
+func (d *Device) postAddGroup(w http.ResponseWriter, r *http.Request) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+	if err != nil || !strings.Contains(string(raw), "<roles>") {
+		d.badRequest(w)
+		return
+	}
+
+	body := strings.Replace(string(raw), "<group>", `<group id="1">`, 1)
+	body = strings.Replace(body, "</group>", "<status>GROUP_OK</status></group>", 1)
+
+	d.mu.Lock()
+	d.state.Extras.Group = body
+	d.mu.Unlock()
+
+	writeXML(w, http.StatusOK, body)
 }
