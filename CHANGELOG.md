@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Phase 7: SoundTouch 30 Series I, acceptance
+- Acceptance checklist (`docs/ACCEPTANCE.md`) against the real installation; fresh LXC ready in 2m08s.
+- Procedure for the ST30 Series I documented (firmware check, opt-in swupdate only after explicit approval, migration); the device is not available yet.
+- Captured device data in the fake device testdata no longer contains the Wi-Fi name, serial numbers, MAC addresses or account IDs.
+
 ### Phase 6: Deployment, documentation, hardening
 - Installer prints a first web password (`touchhub-cli password --generate --if-unset`), writes the host time zone and volume limits into the config, installs without recommended packages, verifies keyless sigstore signatures, picks the bundle for the host architecture.
 - `touchhub-cli update` installs a release (checksum verified) or a local bundle and restarts the service.
