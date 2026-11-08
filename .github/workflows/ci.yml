@@ -68,4 +68,5 @@ jobs:
         run: for i in 1 2 3 4; do ./gradlew --version && exit 0; sleep $((i * 20)); done; exit 1
       - if: steps.check.outputs.present == 'true'
         working-directory: android
-        run: ./gradlew lint testDebugUnitTest assembleRelease
+        # Dependency downloads from GitHub release assets sometimes answer 504.
+        run: for i in 1 2 3; do ./gradlew lint testDebugUnitTest assembleRelease && exit 0; sleep 60; done; exit 1
