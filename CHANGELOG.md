@@ -8,6 +8,7 @@
 - TuneIn stations from old presets and the history play again (via TuneIn's public interface and the stream proxy).
 - Stereo pair for two SoundTouch 10, ST300 accessory state, Wi-Fi change, factory reset with backup and name confirmation, firmware approval in the web UI (confirmation word, revocable).
 - CLI finds speakers by part of their name ("Esszimmer").
+- Announcements and queues detect the end of a track also when the speaker keeps reporting PLAY_STATE (real ST300), and the announcement volume is set again after the speaker woke up.
 - Real-device tests: clock display, 12/24 h, brightness, auto-off, AUX name and Bluetooth pairing mode on the ST20, all restored.
 
 ### Phase 8: Bose app parity and extras

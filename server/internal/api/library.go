@@ -275,8 +275,16 @@ func (s *Server) announce(id, url, mime, message string, vol *int) {
 		return
 	}
 
+	// A speaker in standby ignores the volume until it is on; set it again
+	// right away, before the clip has buffered.
+	if vol != nil {
+		_ = c.SetVolume(s.safeVolume(ctx, st, *vol))
+	}
+
 	// Wait for the clip to end (at most 90 s).
 	time.Sleep(1500 * time.Millisecond)
+
+	end := devices.EndWatch{Stalls: 3}
 
 	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(700 * time.Millisecond) {
 		np, err := c.GetNowPlaying()
@@ -284,8 +292,16 @@ func (s *Server) announce(id, url, mime, message string, vol *int) {
 			continue
 		}
 
-		if np.Source != "UPNP" || (np.PlayStatus != "PLAY_STATE" && np.PlayStatus != "BUFFERING_STATE") {
+		if np.Source != "UPNP" || end.Ended(np) {
 			break
+		}
+
+		// Some speakers (ST300) drop a volume set while they wake up.
+		if vol != nil {
+			want := s.safeVolume(ctx, st, *vol)
+			if v, err := c.GetVolume(); err == nil && v.ActualVolume != want {
+				_ = c.SetVolume(want)
+			}
 		}
 	}
 

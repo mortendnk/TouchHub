@@ -58,7 +58,7 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 | Speaker settings (clock display, auto-off, AUX name, Wi-Fi, versions) | API tests; on the real ST20 clock on/12 h/40 %, auto-off off and AUX name changed, read back and restored; real ST300 read | ✅ |
 | Bluetooth pair, select, forget; hidden on the ST30 Series I | API tests, web UI; pairing mode on the real ST20 (DISCOVERABLE), then standby; forget not run on real speakers | ✅ |
 | Recently played, stations of other servers play through TouchHub | API test | ✅ |
-| Announcement gong with volume guard | `/speaker` failed on the real ST20 (D41); replaced by UPnP with restore, API tests | ✅ fake / ⏳ real (after update) |
+| Announcement gong with volume guard | `/speaker` failed on the real ST20 (D41); UPnP with restore on the real ST20 and ST300: gong at volume 8, back to standby or to the radio at volume 10 | ✅ |
 | Play everywhere, copy presets | API tests, web UI in the browser | ✅ |
 | Quiet hours default 22-07 max 20, enforcement opt-in | unit and API tests | ✅ |
 | Clock sync once a day | fake device | ✅ |
@@ -68,7 +68,7 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 |---|---|---|
 | Music folder: upload, browse, signed links, delete | library and API tests, web UI in the browser | ✅ |
 | DLNA servers | SSDP search and browsing against the real Sonos media server on this LAN, fake server in tests | ✅ |
-| Queue: next track on track end, NEXT/PREV, stop | API test with fake speaker, web UI | ✅ / ⏳ real speaker |
+| Queue: next track on track end, NEXT/PREV, stop | API test with fake speaker, web UI; end detection from the real ST300 readings (unit test) | ✅ / ⏳ real speaker with uploaded music |
 | TuneIn history entries and presets | API test with fake TuneIn; TuneIn's interface checked live (bigFM s84203) | ✅ |
 | Stereo pair, Wi-Fi, factory reset, firmware approval | API tests against fake ST10/ST20; never run on the real speakers | ✅ (fake only, on purpose) |
 | App tab "Musik" | build, lint, unit tests | ✅ / ⏳ phone |

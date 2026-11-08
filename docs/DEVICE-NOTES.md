@@ -43,6 +43,8 @@ Read on both speakers: `/clockDisplay` `<clockConfig timezoneInfo="Europe/Berlin
 ## /speaker needs a Bose app_key (2026-11-08)
 `POST /speaker` with a `play_info` (clip URL, made-up `app_key`) hung for 40 s on the real ST20 without playing; a second try with an MP3 stream hung for 15 s. Shortly after, the ST20 dropped off the network completely (no ping) until it was power cycled. TouchHub never calls `/speaker` (D41). UPnP playback (`SetAVTransportURI` + `Play` on port 8091) of the same WAV switched the ST20 to `UPNP`.
 
+UPnP clips (2026-11-08, gong as MP3 from LXC 109): the ST300 does not report the end of a short clip; it stays in `PLAY_STATE` with `<time total="0">1</time>`. A volume set while the ST300 wakes from standby is ignored. TouchHub therefore treats a frozen position at the end as finished (`devices.EndWatch`) and sets the announcement volume again while the clip plays. Result on both speakers: gong at volume 8, back to standby (or to Radio BOB! on the ST20) at volume 10 after about 8 s.
+
 Bluetooth: in pairing mode `now_playing` has `source="BLUETOOTH"`, `playStatus` `INVALID_PLAY_STATUS` and `<connectionStatusInfo status="DISCOVERABLE" deviceName="" />`.
 
 DLNA on this LAN: SSDP finds the media server of a Sonos Beam (`192.168.178.61`); its root lists Attributes, Music Shares, Saved Queues, Internet Radio, Favorites, Queues. No FRITZ!Box media server is active.

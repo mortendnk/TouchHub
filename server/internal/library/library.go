@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gesellix/bose-soundtouch/pkg/models"
+
 	"github.com/mortendnk/touchhub/server/internal/devices"
 )
 
@@ -169,6 +171,7 @@ type Player struct {
 }
 
 type queue struct {
+	end     devices.EndWatch
 	tracks  []Track
 	pos     int
 	cancel  context.CancelFunc
@@ -230,6 +233,7 @@ func (p *Player) playCurrent(ctx context.Context, deviceID string, q *queue) err
 	p.mu.Lock()
 	t := q.tracks[q.pos]
 	q.started, q.seen = time.Now(), false
+	q.end = devices.EndWatch{Stalls: 3}
 	p.mu.Unlock()
 
 	return devices.PlayUPnP(ctx, ep, t.URL, devices.TrackMeta{Title: t.Title, Artist: t.Artist, Album: t.Album, Mime: t.Mime}, p.timeout())
@@ -339,11 +343,13 @@ func (p *Player) watch(ctx context.Context, deviceID string, q *queue) {
 			p.Stop(deviceID)
 
 			return
-		case ours && (np.PlayStatus == "PLAY_STATE" || np.PlayStatus == "BUFFERING_STATE"):
-			p.mu.Lock()
-			q.seen = true
-			p.mu.Unlock()
-		case ours && np.PlayStatus == "STOP_STATE" && (seen || !grace):
+		case ours && np.PlayStatus != "STOP_STATE" && !q.endedLocked(p, np):
+			if np.PlayStatus == "PLAY_STATE" || np.PlayStatus == "BUFFERING_STATE" {
+				p.mu.Lock()
+				q.seen = true
+				p.mu.Unlock()
+			}
+		case ours && (seen || !grace):
 			if err := p.Skip(ctx, deviceID, 1); err != nil {
 				p.log().Warn("queue: next track failed", "device", deviceID, "err", err)
 			}
@@ -353,4 +359,12 @@ func (p *Player) watch(ctx context.Context, deviceID string, q *queue) {
 			}
 		}
 	}
+}
+
+// endedLocked feeds the end watch under the player lock.
+func (q *queue) endedLocked(p *Player, np *models.NowPlaying) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return q.end.Ended(np)
 }
