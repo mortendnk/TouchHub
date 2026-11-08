@@ -235,3 +235,26 @@ func TestNotifyPartyAndQuietHours(t *testing.T) {
 		t.Fatalf("enforced volume = %d", e.dev2.Snapshot().Volume)
 	}
 }
+
+func TestPlayPauseToggles(t *testing.T) {
+	e := newEnv(t)
+	d, _ := addBoth(e)
+	id := "/devices/" + d.DeviceID
+
+	e.must("POST", id+"/presets/1/play", nil, nil)
+	e.dev1.Update(func(s *fakedevice.State) { s.Standby, s.PlayStatus = false, "PLAY_STATE" })
+	e.must("POST", id+"/refresh", nil, nil)
+
+	var st devices.State
+	e.must("POST", id+"/key", map[string]string{"key": "PLAY_PAUSE"}, &st)
+
+	if got := e.dev1.Snapshot().PlayStatus; got != "PAUSE_STATE" {
+		t.Fatalf("after PLAY_PAUSE while playing: %s", got)
+	}
+
+	e.must("POST", id+"/key", map[string]string{"key": "PLAY_PAUSE"}, &st)
+
+	if got := e.dev1.Snapshot().PlayStatus; got != "PLAY_STATE" {
+		t.Fatalf("after PLAY_PAUSE while paused: %s", got)
+	}
+}

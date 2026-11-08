@@ -254,7 +254,7 @@ paths:
                   type: string
                   enum: [PLAY, PAUSE, PLAY_PAUSE, STOP, PREV_TRACK, NEXT_TRACK, THUMBS_UP, THUMBS_DOWN, BOOKMARK,
                     POWER, MUTE, VOLUME_UP, VOLUME_DOWN, PRESET_1, PRESET_2, PRESET_3, PRESET_4, PRESET_5, PRESET_6,
-                    AUX_INPUT, SHUFFLE_OFF, SHUFFLE_ON, REPEAT_OFF, REPEAT_ONE, REPEAT_ALL, ADD_FAVORITE, REMOVE_FAVORITE]
+                    AUX_INPUT, SHUFFLE_OFF, SHUFFLE_ON, REPEAT_OFF, REPEAT_ONE, REPEAT_ALL]
       responses:
         "200": { $ref: "#/components/responses/Device" }
         "400": { $ref: "#/components/responses/Error" }

@@ -68,10 +68,10 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 |---|---|---|
 | Music folder: upload, browse, signed links, delete | library and API tests, web UI in the browser | ✅ |
 | DLNA servers | SSDP search and browsing against the real Sonos media server on this LAN, fake server in tests | ✅ |
-| Queue: next track on track end, NEXT/PREV, stop | API test with fake speaker, web UI; end detection from the real ST300 readings (unit test) | ✅ / ⏳ real speaker with uploaded music |
+| Queue: next track on track end, NEXT/PREV, stop | API test with fake speaker, web UI; owner uploaded MP3s on LXC 109, the queue moved on by itself | ✅ |
 | TuneIn history entries and presets | API test with fake TuneIn; TuneIn's interface checked live (bigFM s84203) | ✅ |
 | Stereo pair, Wi-Fi, factory reset, firmware approval | API tests against fake ST10/ST20; never run on the real speakers | ✅ (fake only, on purpose) |
-| App tab "Musik" | build, lint, unit tests | ✅ / ⏳ phone |
+| App tab "Musik" | build, lint, unit tests, installed on the owner's phone | ✅ |
 
 ## Phase 7: SoundTouch 30 Series I
 | Check | How | Status |

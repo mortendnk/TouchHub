@@ -21,7 +21,21 @@ import (
 var allowedKeys = []string{
 	"PLAY", "PAUSE", "PLAY_PAUSE", "STOP", "PREV_TRACK", "NEXT_TRACK", "THUMBS_UP", "THUMBS_DOWN", "BOOKMARK",
 	"POWER", "MUTE", "VOLUME_UP", "VOLUME_DOWN", "PRESET_1", "PRESET_2", "PRESET_3", "PRESET_4", "PRESET_5", "PRESET_6",
-	"AUX_INPUT", "SHUFFLE_OFF", "SHUFFLE_ON", "REPEAT_OFF", "REPEAT_ONE", "REPEAT_ALL", "ADD_FAVORITE", "REMOVE_FAVORITE",
+	"AUX_INPUT", "SHUFFLE_OFF", "SHUFFLE_ON", "REPEAT_OFF", "REPEAT_ONE", "REPEAT_ALL",
+}
+
+// toggleKey turns PLAY_PAUSE into PLAY or PAUSE: the client library (and
+// the key list of the firmware) has no combined key.
+func toggleKey(key string, st devices.State) string {
+	if key != "PLAY_PAUSE" {
+		return key
+	}
+
+	if np := st.NowPlaying; np != nil && (np.Status == "PLAY_STATE" || np.Status == "BUFFERING_STATE") {
+		return "PAUSE"
+	}
+
+	return "PLAY"
 }
 
 func (s *Server) listDevices(w http.ResponseWriter, _ *http.Request) {
@@ -184,7 +198,9 @@ func (s *Server) sendKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.control(w, r, func(ctx context.Context, id string, _ devices.State) error {
+	s.control(w, r, func(ctx context.Context, id string, st devices.State) error {
+		key := toggleKey(key, st)
+
 		if handled, err := s.queueKey(ctx, id, key); handled {
 			return err
 		}
