@@ -19,7 +19,7 @@ web UI (installable as an app) and an Android app.
 On the Proxmox host, as root:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/touchhub/main/deploy/proxmox/create-lxc.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/proxmox/create-lxc.sh)"
 ```
 
 The script creates an unprivileged Debian 12 container on `vmbr0`, installs TouchHub and prints the URL, the

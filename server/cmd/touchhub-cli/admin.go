@@ -77,7 +77,7 @@ func updateCommand() *cli.Command {
 		Usage: "install a newer release (run as root on the server)",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "version", Value: "latest", Usage: "release tag, e.g. v0.6.0"},
-			&cli.StringFlag{Name: "repo", Value: "mortendnk/touchhub"},
+			&cli.StringFlag{Name: "repo", Value: "mortendnk/TouchHub"},
 			&cli.StringFlag{Name: "bundle", Usage: "local touchhub-linux-<arch>.tar.gz instead of downloading"},
 			&cli.StringFlag{Name: "bin-dir", Value: "/usr/local/bin"},
 			&cli.BoolFlag{Name: "no-restart"},

@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "touchhub"
+rootProject.name = "TouchHub"
 
 include(":app")
 include(":core:model")

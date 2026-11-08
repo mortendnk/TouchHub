@@ -3,7 +3,7 @@
 Decisions taken during implementation that the original project brief (removed after completion, see git history) left open. Newest last.
 
 ## D1: Go module path `github.com/mortendnk/touchhub/server`
-The brief uses `<owner>` as a placeholder. The repository is `github.com/mortendnk/touchhub` (the stand-in `mdegn` was replaced in phase 3).
+The brief uses `<owner>` as a placeholder. The repository is `github.com/mortendnk/TouchHub` (renamed from `touchhub`; the stand-in `mdegn` was replaced in phase 3). The module path stays lowercase, see D46.
 
 ## D2: gesellix/bose-soundtouch pinned to a main-branch commit
 The latest tag (v0.138.1) does not yet contain `discovery.ScanSubnets`, which TouchHub uses for the subnet scan fallback when multicast is blocked. We pin `v0.138.2-0.20261101222410-95f693b48632` and move to the next tag once it is released. No fork is needed so far.
@@ -148,3 +148,6 @@ The web UI is organised by what people do, not by API area: **Hören** (one spea
 
 ## D45: Ideas taken from the Bose app and other projects
 After researching the Bose app, the local API and community projects (SoundTouchPlus, SoundCork, Überböse, SoundTouch Reborn, Bose-SoundTouch-Hybrid, Better ST, Music Assistant, openHAB, ioBroker; see the research notes in the git history of this change), these were added: volume per speaker inside a group or zone (Bose app), shuffle and repeat for the music queue, moving playback to another speaker (SoundTouchPlus "play handoff"), gentle alarms that fade in and sleep timers that fade out, a start volume per speaker applied when it is switched on at the device (SoundTouch Reborn), outgoing webhooks for power, source, track, volume and online changes (Home Assistant, Node-RED), a filter in the music folder. Left out on purpose: text on the ST20 display (no known API), balance (`POST /balance` hangs the speaker), 12 presets by double press (needs software on the speaker), streaming service accounts (partner access).
+
+## D46: "TouchHub" as name, lowercase identifiers stay
+The project, repository (`github.com/mortendnk/TouchHub`), documentation and user interface are written "TouchHub". Technical identifiers stay lowercase, because changing them would break running installations or is not allowed: the Android application ID `io.github.mortendnk.touchhub` (a new ID is a different app, updates would stop), the binaries `touchhubd` and `touchhub-cli`, the Linux user `touchhub` and the paths `/var/lib/touchhub` and `/etc/touchhub` (an update of LXC 109 keeps them), the container image `ghcr.io/mortendnk/touchhub` (registries require lowercase), the Go module path `github.com/mortendnk/touchhub/server` (GitHub resolves either case; lowercase is the Go convention), the `TOUCHHUB_*` environment variables, the `touchhub://` setup links and the mDNS service `_touchhub._tcp`.

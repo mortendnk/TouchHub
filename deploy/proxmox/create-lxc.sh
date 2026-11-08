@@ -2,7 +2,7 @@
 # TouchHub: create (or update) a Debian 12 LXC container on a Proxmox VE host.
 #
 # Run as root on the Proxmox host:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/touchhub/main/deploy/proxmox/create-lxc.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/proxmox/create-lxc.sh)"
 # or with a local release bundle (no GitHub release needed):
 #   TOUCHHUB_BUNDLE=/root/touchhub-linux-amd64.tar.gz bash create-lxc.sh
 #
@@ -21,12 +21,12 @@ DISK_GB="${DISK_GB:-4}"
 NET="${NET:-ip=dhcp}"              # e.g. NET="ip=192.168.178.10/24,gw=192.168.178.1"
 PORT="${PORT:-8000}"
 TOUCHHUB_VERSION="${TOUCHHUB_VERSION:-latest}"
-TOUCHHUB_REPO="${TOUCHHUB_REPO:-mortendnk/touchhub}"
+TOUCHHUB_REPO="${TOUCHHUB_REPO:-mortendnk/TouchHub}"
 TOUCHHUB_BUNDLE="${TOUCHHUB_BUNDLE:-}"   # local tar.gz instead of a download
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 
-log()  { printf '\033[1;34m[touchhub]\033[0m %s\n' "$*"; }
-fail() { printf '\033[1;31m[touchhub] %s\033[0m\n' "$*" >&2; exit 1; }
+log()  { printf '\033[1;34m[TouchHub]\033[0m %s\n' "$*"; }
+fail() { printf '\033[1;31m[TouchHub] %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $(id -u) -eq 0 ]] || fail "run as root on the Proxmox host"
 command -v pct >/dev/null || fail "pct not found: this must run on a Proxmox VE host"
