@@ -27,7 +27,11 @@ Reserve the container's IP address in your router: speakers keep the address the
 Run the same command again to update; or inside the container `touchhub-cli update`.
 
 ## Other ways to run it
-- **Docker**: `docker compose -f deploy/docker/compose.yaml up -d` (host networking, set `TOUCHHUB_PUBLIC_URL`).
+- **Docker**: set `TOUCHHUB_PUBLIC_URL` in `deploy/docker/compose.yaml` to the host's fixed LAN address, then
+  `docker compose -f deploy/docker/compose.yaml up -d --build`. Host networking is required (discovery and speaker
+  callbacks). Create the web login with
+  `docker compose -f deploy/docker/compose.yaml exec touchhub touchhub-cli password --generate --config /data/config.yaml`.
+  Once releases exist, the image is also published as `ghcr.io/mortendnk/touchhub`.
 - **From source**: `make build` (needs Go and Node), then `bin/touchhubd -config config.yaml`.
 - **Android**: install `touchhub-android-<version>.apk` from the release, then scan the QR code shown under
   *Verwalten > Android-App verbinden*. See [android/README.md](android/README.md).
