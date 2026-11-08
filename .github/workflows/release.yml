@@ -74,6 +74,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > touchhub-release.jks
             printf 'storeFile=touchhub-release.jks\nstorePassword=%s\nkeyAlias=touchhub\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
           fi
+          for i in 1 2 3 4; do ./gradlew --version && break; sleep $((i * 20)); done
           ./gradlew testDebugUnitTest assembleRelease
           mkdir -p ../out
           cp app/build/outputs/apk/release/*.apk "../out/touchhub-android-${GITHUB_REF_NAME}.apk"

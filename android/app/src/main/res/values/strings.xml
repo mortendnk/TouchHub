@@ -9,12 +9,23 @@
     <string name="api_key">API-Schlüssel</string>
     <string name="app_name" translatable="false">TouchHub</string>
     <string name="appearance">Darstellung</string>
+    <string name="auto_off">Automatisch ausschalten</string>
+    <string name="auto_off_hint">Standby nach längerer Stille</string>
+    <string name="aux_name">Name des AUX-Eingangs</string>
     <string name="av_sync">Audio-Sync</string>
     <string name="back">Zurück</string>
     <string name="backup_done">Backup erstellt</string>
     <string name="backup_now">Jetzt sichern</string>
     <string name="backups">Backups</string>
     <string name="bass">Bass</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="bt_clear">Gekoppelte Geräte vergessen</string>
+    <string name="bt_clear_confirm">Alle gekoppelten Handys und Tablets von diesem Lautsprecher entfernen?</string>
+    <string name="bt_none">Kein Gerät verbunden</string>
+    <string name="bt_pair">Neues Gerät koppeln</string>
+    <string name="bt_pairing">Kopplungsmodus aktiv: in den Bluetooth-Einstellungen des Handys den Lautsprecher auswählen.</string>
+    <string name="bt_ready">Gekoppeltes Gerät verfügbar</string>
+    <string name="bt_select">Auf Bluetooth umschalten</string>
     <string name="cancel">Abbrechen</string>
     <string name="cec">HDMI-CEC</string>
     <string name="cec_alternate">Alternativ</string>
@@ -22,7 +33,11 @@
     <string name="cec_on">An</string>
     <string name="center">Center</string>
     <string name="check">Prüfen</string>
+    <string name="chime">Gong abspielen</string>
     <string name="choose_file">Datei wählen</string>
+    <string name="clock_24h">24-Stunden-Format</string>
+    <string name="clock_display">Uhr im Display</string>
+    <string name="clock_sync">Uhrzeit stellen</string>
     <string name="close">Schließen</string>
     <string name="cloud">Cloud</string>
     <string name="connect">Verbinden</string>
@@ -30,6 +45,7 @@
     <string name="connected_server">Verbunden mit TouchHub %1$s</string>
     <string name="connecting">Verbinde…</string>
     <string name="connection">Verbindung</string>
+    <string name="copy_presets">Presets auf andere Lautsprecher kopieren</string>
     <string name="country">Land</string>
     <string name="create">Anlegen</string>
     <string name="create_tv_mode">TV-Modus anlegen</string>
@@ -99,6 +115,7 @@
     <string name="onboarding_searching">Suche nach TouchHub…</string>
     <string name="onboarding_server">Server</string>
     <string name="onboarding_title">Willkommen</string>
+    <string name="party">Überall abspielen</string>
     <string name="pause">Pause</string>
     <string name="play">Wiedergabe</string>
     <string name="play_file">Datei vom Handy abspielen</string>
@@ -116,8 +133,17 @@
     <string name="preset_save_current">Aktuellen Sender speichern</string>
     <string name="presets">Presets</string>
     <string name="prev">Zurück</string>
+    <string name="quiet_active">Gerade aktiv</string>
+    <string name="quiet_enforce">Auch Tasten am Lautsprecher begrenzen</string>
+    <string name="quiet_from">Von</string>
+    <string name="quiet_hours">Nachtruhe</string>
+    <string name="quiet_hours_hint">In diesem Zeitraum stellt TouchHub keine Lautstärke über das Maximum ein.</string>
+    <string name="quiet_max">Höchste Lautstärke</string>
+    <string name="quiet_to">Bis</string>
     <string name="radio_target">Spielt auf: %1$s</string>
     <string name="rear">Rear</string>
+    <string name="recents">Zuletzt gehört</string>
+    <string name="recents_gone">nur mit Bose-Cloud</string>
     <string name="remove_favorite">Nicht mehr merken</string>
     <string name="rename">Umbenennen</string>
     <string name="reset_app">Verbindung trennen und neu einrichten</string>
@@ -126,6 +152,7 @@
     <string name="safety">Sicherheit</string>
     <string name="sat">Sa</string>
     <string name="save">Speichern</string>
+    <string name="saved">Gespeichert</string>
     <string name="scan_qr">QR-Code scannen</string>
     <string name="scene_done">%1$s ausgeführt</string>
     <string name="scene_failed">%1$s mit Fehlern</string>
@@ -146,6 +173,8 @@
     <string name="sleep_until">%1$s geht aus um %2$s</string>
     <string name="soundbar">Soundbar</string>
     <string name="source_tv">TV</string>
+    <string name="speaker_settings">Lautsprecher-Einstellungen</string>
+    <string name="speaker_time">Uhrzeit am Lautsprecher: %1$s</string>
     <string name="standby">Standby</string>
     <string name="sun">So</string>
     <string name="thu">Do</string>

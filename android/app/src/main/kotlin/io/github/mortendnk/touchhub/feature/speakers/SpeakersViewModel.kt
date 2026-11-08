@@ -12,11 +12,14 @@ import io.github.mortendnk.touchhub.Selection
 import io.github.mortendnk.touchhub.data.SettingsRepository
 import io.github.mortendnk.touchhub.data.SpeakerRepository
 import io.github.mortendnk.touchhub.model.Device
+import io.github.mortendnk.touchhub.model.RecentItem
+import io.github.mortendnk.touchhub.model.SpeakerSettings
 import io.github.mortendnk.touchhub.model.Station
 import io.github.mortendnk.touchhub.model.Timer
 import io.github.mortendnk.touchhub.network.AudioRequest
 import io.github.mortendnk.touchhub.network.CecRequest
 import io.github.mortendnk.touchhub.network.LevelsRequest
+import io.github.mortendnk.touchhub.network.SettingsRequest
 import io.github.mortendnk.touchhub.network.ToneRequest
 import io.github.mortendnk.touchhub.work.SleepWorker
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +47,8 @@ class SpeakersViewModel @Inject constructor(
 
     val favorites = MutableStateFlow<List<Station>>(emptyList())
     val networkInfo = MutableStateFlow<Map<String, String>>(emptyMap())
+    val speakerSettings = MutableStateFlow<Map<String, SpeakerSettings>>(emptyMap())
+    val recents = MutableStateFlow<Map<String, List<RecentItem>>>(emptyMap())
 
     fun select(id: String) = selection.pick(id)
 
@@ -71,6 +76,44 @@ class SpeakersViewModel @Inject constructor(
     fun loadNetworkInfo(d: Device) = viewModelScope.launch {
         networkInfo.value = runCatching { repo.networkInfo(d.deviceId) }.getOrDefault(emptyMap())
     }
+
+    // Speaker settings and Bluetooth (server or direct), recents, gong and
+    // preset copy (server only).
+    fun loadSettings(d: Device) = viewModelScope.launch {
+        runCatching { repo.settings(d.deviceId) }.onSuccess { s -> speakerSettings.value = speakerSettings.value + (d.deviceId to s) }
+    }
+
+    fun changeSettings(
+        d: Device,
+        clockEnabled: Boolean? = null,
+        clockFormat: String? = null,
+        syncClock: Boolean? = null,
+        autoOff: Boolean? = null,
+        auxName: String? = null,
+    ) = run {
+        val s = repo.changeSettings(d.deviceId, SettingsRequest(clockEnabled = clockEnabled, clockFormat = clockFormat, syncClock = syncClock, autoOff = autoOff, auxName = auxName))
+        speakerSettings.value = speakerSettings.value + (d.deviceId to s)
+    }
+
+    fun bluetooth(d: Device, action: String) = run {
+        repo.bluetooth(d.deviceId, action)
+        loadSettings(d)
+    }
+
+    fun party(d: Device) = run { repo.party(d.deviceId) }
+    fun chime(d: Device) = run { repo.chime(d.deviceId) }
+    fun copyPresets(d: Device, targets: List<String>) = run {
+        val failed = repo.copyPresets(d.deviceId, targets).filter { it.error != null }
+        if (failed.isNotEmpty()) error(failed.joinToString { it.error.orEmpty() })
+        targets.forEach { repo.refresh(it) }
+    }
+
+    fun loadRecents(d: Device) = viewModelScope.launch {
+        if (repo.server() == null) return@launch
+        runCatching { repo.recents(d.deviceId) }.onSuccess { l -> recents.value = recents.value + (d.deviceId to l) }
+    }
+
+    fun playRecent(d: Device, index: Int) = run { repo.playRecent(d.deviceId, index) }
 
     // Soundbar settings (server only, D27).
     fun dialog(d: Device, on: Boolean) = run {

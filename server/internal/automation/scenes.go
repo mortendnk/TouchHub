@@ -10,6 +10,7 @@ import (
 
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
@@ -26,8 +27,9 @@ type Runner struct {
 	Devices   *devices.Manager
 	Store     *store.Store
 	PublicURL string
-	MaxVolume int // cap for scene volumes (0 = 100)
-	Log       *slog.Logger
+	// Safety caps scene and alarm volumes (maximum and quiet hours).
+	Safety *safety.Guard
+	Log    *slog.Logger
 	// WakeDelay is the pause after switching a speaker on before the next
 	// command, default 1.5s.
 	WakeDelay time.Duration
@@ -106,12 +108,7 @@ func (r *Runner) apply(ctx context.Context, a store.SceneAction, st devices.Stat
 
 	// Volume first, so content never starts loud.
 	if a.Volume != nil {
-		maxVol := r.MaxVolume
-		if maxVol <= 0 || maxVol > 100 {
-			maxVol = 100
-		}
-
-		if err := c.SetVolume(max(0, min(maxVol, *a.Volume))); err != nil {
+		if err := c.SetVolume(r.Safety.Limit(ctx, a.DeviceID, nil, *a.Volume)); err != nil {
 			return fmt.Errorf("volume: %w", err)
 		}
 	}

@@ -106,3 +106,22 @@ Tags build linux/amd64 and linux/arm64 bundles (`touchhub-linux-<arch>.tar.gz`, 
 
 ## D35: Container image
 `deploy/docker/Dockerfile` builds a distroless (static, nonroot) image; ffmpeg comes as a separate static binary from `mwader/static-ffmpeg`, so it runs as its own process and nothing GPL is linked into touchhubd. Host networking is required for discovery and speaker callbacks.
+
+## D36: Quiet hours on by default
+After a phone at night set a speaker close to 100 % (fixed in phase 3), every volume TouchHub sets passes one guard (`internal/safety`): the configured maximum, the step limit and quiet hours. Quiet hours start enabled, 22:00 to 07:00 with a maximum of 20, and cover web, app, CLI, alarms, scenes, group volume and announcements. They can be changed or switched off under Verwalten. Turning down changes made on the speaker itself (buttons, remote, other apps) is opt-in ("enforce"), because it acts on the device without a TouchHub command.
+
+## D37: Features follow the device, not the model name
+Bluetooth controls appear only when the speaker lists a `BLUETOOTH` source; the SoundTouch 30 Series I has none, so it gets no Bluetooth card. The clock card needs the `clockDisplay` capability, announcements need the `NOTIFICATION` source on an `sm2` module (ST10, ST20/ST30 Series III, ST300). Anything a model does not report stays hidden in web UI and app and is refused by the API with 400.
+
+## D38: Announcements use the speaker's own notification channel
+`POST /devices/{id}/notify` sends `/speaker` (play_info) with either a plain http URL or TouchHub's built-in gong (`/media/chime.wav`, synthesized in code, no third-party audio). The speaker plays it over the current content and resumes afterwards. No text-to-speech: that would need a cloud service. The volume passes the safety guard like every other volume.
+
+## D39: TouchHub sets the speaker clocks
+The Bose cloud used to keep the clock of speakers with a display in sync; without it the ST20 reported `utcSyncTime=0`. The device manager sets the clock (`/clockTime`, UTC seconds) once a day for speakers with a clock display. The speaker keeps its own time zone setting.
+
+## D40: Bose app features left out on purpose
+- Music library (DLNA): needed the discontinued SoundTouch Music Server on a PC; both speakers report no media server. Local files play through the app (UPnP) instead.
+- Stereo pair (ST10 only) and the ST300 accessory pairing (bass module, rear speakers): no such hardware here to test against; the state is shown read-only.
+- Changing the Wi-Fi of a configured speaker: a typo takes the speaker off the network for good. Wi-Fi setup of new speakers in AP mode is in the app.
+- Factory reset, firmware updates from the app, ADAPTiQ and universal remote setup: done on the device itself; firmware only through checkpoint 3.
+- Spotify, Amazon Music, Deezer, Pandora, iHeart, SiriusXM, TuneIn accounts: they ran through the Bose cloud and cannot be emulated without the services' own partner access. Spotify Connect keeps working on the speakers directly.

@@ -6,9 +6,13 @@ import io.github.mortendnk.touchhub.model.Group
 import io.github.mortendnk.touchhub.model.Health
 import io.github.mortendnk.touchhub.model.LogEntry
 import io.github.mortendnk.touchhub.model.MigrationResult
+import io.github.mortendnk.touchhub.model.QuietHours
+import io.github.mortendnk.touchhub.model.QuietHoursState
+import io.github.mortendnk.touchhub.model.RecentItem
 import io.github.mortendnk.touchhub.model.ScanResult
 import io.github.mortendnk.touchhub.model.Scene
 import io.github.mortendnk.touchhub.model.SceneResult
+import io.github.mortendnk.touchhub.model.SpeakerSettings
 import io.github.mortendnk.touchhub.model.Station
 import io.github.mortendnk.touchhub.model.Timer
 import kotlinx.serialization.SerialName
@@ -79,6 +83,31 @@ data class TvModeRequest(val name: String? = null)
 @Serializable
 data class OkResponse(val ok: Boolean = true)
 
+@Serializable
+data class SettingsRequest(
+    @SerialName("clock_enabled") val clockEnabled: Boolean? = null,
+    @SerialName("clock_format") val clockFormat: String? = null,
+    @SerialName("clock_brightness") val clockBrightness: Int? = null,
+    @SerialName("sync_clock") val syncClock: Boolean? = null,
+    @SerialName("auto_off") val autoOff: Boolean? = null,
+    @SerialName("aux_name") val auxName: String? = null,
+)
+
+@Serializable
+data class BluetoothRequest(val action: String)
+
+@Serializable
+data class IndexRequest(val index: Int)
+
+@Serializable
+data class NotifyRequest(val url: String? = null, val volume: Int? = null)
+
+@Serializable
+data class CopyPresetsRequest(val targets: List<String>)
+
+@Serializable
+data class CopyPresetsResult(@SerialName("device_id") val deviceId: String = "", val copied: Int = 0, val error: String? = null)
+
 /** TouchHub API v1 (see server/internal/api/openapi.yaml). */
 interface TouchHubApi {
     @GET("system/health") suspend fun health(): Health
@@ -102,6 +131,14 @@ interface TouchHubApi {
     @POST("devices/{id}/levels") suspend fun levels(@Path("id") id: String, @Body body: LevelsRequest): Device
     @POST("devices/{id}/cec") suspend fun cec(@Path("id") id: String, @Body body: CecRequest): Device
     @POST("devices/{id}/hdmi") suspend fun hdmi(@Path("id") id: String, @Body body: HdmiRequest): Device
+    @GET("devices/{id}/settings") suspend fun settings(@Path("id") id: String): SpeakerSettings
+    @PATCH("devices/{id}/settings") suspend fun changeSettings(@Path("id") id: String, @Body body: SettingsRequest): SpeakerSettings
+    @POST("devices/{id}/bluetooth") suspend fun bluetooth(@Path("id") id: String, @Body body: BluetoothRequest): Device
+    @GET("devices/{id}/recents") suspend fun recents(@Path("id") id: String): List<RecentItem>
+    @POST("devices/{id}/recents/play") suspend fun playRecent(@Path("id") id: String, @Body body: IndexRequest): Device
+    @POST("devices/{id}/notify") suspend fun notify(@Path("id") id: String, @Body body: NotifyRequest): Device
+    @POST("devices/{id}/party") suspend fun party(@Path("id") id: String): Device
+    @POST("devices/{id}/presets/copy") suspend fun copyPresets(@Path("id") id: String, @Body body: CopyPresetsRequest): List<CopyPresetsResult>
 
     @GET("radio/search") suspend fun search(
         @Query("name") name: String?,
@@ -133,4 +170,6 @@ interface TouchHubApi {
     @POST("migration/start") suspend fun migrate(@Body body: MigrationRequest): MigrationResult
     @GET("backups") suspend fun backups(@Query("device_id") deviceId: String? = null): List<Backup>
     @POST("system/backup") suspend fun backupNow(): OkResponse
+    @GET("system/quiet-hours") suspend fun quietHours(): QuietHoursState
+    @PUT("system/quiet-hours") suspend fun setQuietHours(@Body body: QuietHours): QuietHoursState
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/fakedevice"
 	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
@@ -34,6 +35,8 @@ type env struct {
 	client *http.Client
 	dev1   *fakedevice.Device
 	dev2   *fakedevice.Device
+	guard  *safety.Guard
+	clock  *time.Time // what the guard believes is now; noon by default
 }
 
 func newEnv(t *testing.T) *env {
@@ -74,13 +77,19 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
+	now := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	guard := &safety.Guard{Store: st, Location: time.UTC, MaxVolume: 80, MaxVolumeStep: 20, Now: func() time.Time { return now }}
+	mgr.Safety = guard
+
 	r := chi.NewRouter()
 	(&api.Server{
-		Scenes: &automation.Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond},
+		Scenes: &automation.Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond, Safety: guard},
 		Store:  st, Devices: mgr, Hub: hub, Radio: &media.RadioBrowser{BaseURL: rb.URL},
 		Streams: &media.StreamProxy{Store: st, Titles: &media.TitleBoard{}}, PublicURL: "http://hub.test:8000", Version: "test",
-		MaxVolume: 80, MaxVolumeStep: 20,
+		Safety: guard,
 	}).Mount(r)
+
+	r.Get(media.ChimePath, media.ServeChime)
 
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
@@ -90,7 +99,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	return &env{t: t, srv: srv, key: key, client: srv.Client(), dev1: dev1, dev2: dev2}
+	return &env{t: t, srv: srv, key: key, client: srv.Client(), dev1: dev1, dev2: dev2, guard: guard, clock: &now}
 }
 
 // do sends a request with the admin key and decodes the JSON answer.

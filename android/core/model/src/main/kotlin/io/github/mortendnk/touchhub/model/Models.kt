@@ -259,3 +259,64 @@ data class Timer(
     val volume: Int? = null,
     val enabled: Boolean = true,
 )
+
+/** Speaker settings of the former Bose app (GET /devices/{id}/settings). */
+@Serializable
+data class SpeakerSettings(
+    val clock: ClockSettings? = null,
+    @SerialName("auto_off") val autoOff: Boolean? = null,
+    @SerialName("aux_name") val auxName: String? = null,
+    val bluetooth: BluetoothSettings? = null,
+    val network: NetworkSettings? = null,
+    val components: List<Component> = emptyList(),
+)
+
+@Serializable
+data class ClockSettings(
+    val enabled: Boolean = false,
+    val format: String = "24",
+    val brightness: Int = 70,
+    @SerialName("time_zone") val timeZone: String? = null,
+    @SerialName("device_time") val deviceTime: String? = null,
+)
+
+@Serializable
+data class BluetoothSettings(val mac: String? = null, val ready: Boolean = false, val active: Boolean = false)
+
+@Serializable
+data class NetworkSettings(
+    val ssid: String? = null,
+    val signal: String? = null,
+    @SerialName("frequency_mhz") val frequencyMhz: Int? = null,
+    val ip: String? = null,
+    val mac: String? = null,
+)
+
+@Serializable
+data class Component(val category: String = "", val version: String? = null, val serial: String? = null)
+
+@Serializable
+data class RecentItem(
+    val index: Int = 0,
+    val name: String = "",
+    val source: String = "",
+    @SerialName("source_account") val sourceAccount: String? = null,
+    @SerialName("played_at") val playedAt: String = "",
+    val playable: Boolean = false,
+)
+
+@Serializable
+data class QuietHours(
+    val enabled: Boolean = true,
+    val start: String = "22:00",
+    val end: String = "07:00",
+    @SerialName("max_volume") val maxVolume: Int = 20,
+    val enforce: Boolean = false,
+)
+
+@Serializable
+data class QuietHoursState(
+    @SerialName("quiet_hours") val quietHours: QuietHours = QuietHours(),
+    val active: Boolean = false,
+    @SerialName("max_volume_now") val maxVolumeNow: Int = 100,
+)

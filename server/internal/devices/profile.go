@@ -108,8 +108,10 @@ func ProfileFor(info *models.DeviceInfo, caps *models.Capabilities, sources *mod
 		}
 	}
 
+	// Announcements (/speaker) need the NOTIFICATION source; the ST30
+	// Series I and other "scm" module speakers list it without supporting it.
 	if p.Key == "st10" {
-		p.Features = append(p.Features, FeatureTTS)
+		p.add(FeatureTTS)
 	}
 
 	if sources != nil {
@@ -119,6 +121,8 @@ func ProfileFor(info *models.DeviceInfo, caps *models.Capabilities, sources *mod
 				p.add(FeatureAUX)
 			case s.Source == "BLUETOOTH":
 				p.add(FeatureBluetooth)
+			case s.Source == "NOTIFICATION" && info != nil && info.ModuleType == "sm2":
+				p.add(FeatureTTS)
 			case s.Source == "AIRPLAY":
 				p.add(FeatureAirPlay)
 			case s.Source == "PRODUCT" && s.SourceAccount == "TV":

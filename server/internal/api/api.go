@@ -18,6 +18,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
@@ -50,10 +51,8 @@ type Server struct {
 	Version   string
 	Started   time.Time
 	Log       *slog.Logger
-	// MaxVolume caps every volume set through the API (0 means 100).
-	MaxVolume int
-	// MaxVolumeStep limits how far one request may raise the volume (0 = no limit).
-	MaxVolumeStep int
+	// Safety caps volumes: maximum, step limit and quiet hours.
+	Safety *safety.Guard
 	// Metrics enables /metrics; MetricsPublic serves it without API key.
 	Metrics       bool
 	MetricsPublic bool
@@ -111,6 +110,14 @@ func (s *Server) Mount(r chi.Router) {
 				r.Post("/levels", s.setLevels)
 				r.Post("/cec", s.setCEC)
 				r.Post("/hdmi", s.setHDMI)
+				r.Get("/settings", s.getSettings)
+				r.Patch("/settings", s.patchSettings)
+				r.Post("/bluetooth", s.bluetooth)
+				r.Get("/recents", s.listRecents)
+				r.Post("/recents/play", s.playRecent)
+				r.Post("/notify", s.notify)
+				r.Post("/party", s.party)
+				r.Post("/presets/copy", s.copyPresets)
 			})
 
 			r.Get("/radio/search", s.radioSearch)
@@ -149,6 +156,8 @@ func (s *Server) Mount(r chi.Router) {
 			r.Delete("/timers/{id}", s.deleteTimer)
 
 			r.Get("/system/health", s.systemHealth)
+			r.Get("/system/quiet-hours", s.getQuietHours)
+			r.Put("/system/quiet-hours", s.putQuietHours)
 			r.Post("/system/backup", s.systemBackup)
 			r.Get("/system/backups", s.systemBackups)
 			r.Get("/system/logs", s.systemLogs)

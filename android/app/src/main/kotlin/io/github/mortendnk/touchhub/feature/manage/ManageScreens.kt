@@ -84,15 +84,22 @@ class ManageViewModel @Inject constructor(
     val scan = MutableStateFlow<ScanResult?>(null)
     val migration = MutableStateFlow<MigrationResult?>(null)
     val busy = MutableStateFlow(false)
+    val quiet = MutableStateFlow<io.github.mortendnk.touchhub.model.QuietHoursState?>(null)
 
     fun load() = viewModelScope.launch {
         val api = repo.server()?.api ?: return@launch
         health.value = runCatching { api.health() }.getOrNull()
         backups.value = runCatching { api.backups() }.getOrDefault(emptyList())
         logs.value = runCatching { api.logs(100) }.getOrDefault(emptyList())
+        quiet.value = runCatching { api.quietHours() }.getOrNull()
     }
 
     fun addDevice(host: String) = messages.run { repo.addHost(host.trim()) }
+
+    fun setQuietHours(q: io.github.mortendnk.touchhub.model.QuietHours) = messages.run {
+        quiet.value = repo.setQuietHours(q)
+        messages.show(context.getString(R.string.saved))
+    }
 
     fun backupNow() = messages.run {
         repo.server()?.api?.backupNow() ?: error(SpeakerRepository.NO_SERVER)
@@ -181,6 +188,7 @@ fun ManageScreen(onSettings: () -> Unit, onMigration: () -> Unit, onWifiSetup: (
         }
 
         if (status.serverReachable) {
+            QuietHoursCard(vm)
             SectionCard(title = stringResource(R.string.backups), action = { TextButton(onClick = vm::backupNow) { Text(stringResource(R.string.backup_now)) } }) {
                 if (backups.isEmpty()) Text(stringResource(R.string.no_backups), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 backups.take(8).forEach { b -> Text("#${b.id} · ${b.deviceId} · ${b.reason} · ${b.createdAt.take(16).replace('T', ' ')}", style = MaterialTheme.typography.bodyMedium) }
@@ -299,3 +307,29 @@ fun WifiSetupScreen(onBack: () -> Unit, vm: ManageViewModel = hiltViewModel()) {
     }
 }
 
+
+@Composable
+private fun QuietHoursCard(vm: ManageViewModel) {
+    val state by vm.quiet.collectAsStateWithLifecycle()
+    val st = state ?: return
+    var q by remember(st) { mutableStateOf(st.quietHours) }
+    SectionCard(title = stringResource(R.string.quiet_hours)) {
+        Text(stringResource(R.string.quiet_hours_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (st.active) Text(stringResource(R.string.quiet_active) + ": " + st.maxVolumeNow, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Text(stringResource(R.string.quiet_hours), Modifier.weight(1f))
+            Switch(checked = q.enabled, onCheckedChange = { q = q.copy(enabled = it) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(q.start, { q = q.copy(start = it.take(5)) }, label = { Text(stringResource(R.string.quiet_from)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(q.end, { q = q.copy(end = it.take(5)) }, label = { Text(stringResource(R.string.quiet_to)) }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Text(stringResource(R.string.quiet_max) + ": " + q.maxVolume, modifier = Modifier.padding(top = 8.dp))
+        SafeSlider(q.maxVolume, { q = q.copy(maxVolume = it) }, stringResource(R.string.quiet_max))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.quiet_enforce), Modifier.weight(1f))
+            Switch(checked = q.enforce, onCheckedChange = { q = q.copy(enforce = it) })
+        }
+        TextButton(onClick = { vm.setQuietHours(q) }, enabled = q != st.quietHours) { Text(stringResource(R.string.save)) }
+    }
+}

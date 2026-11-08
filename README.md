@@ -7,7 +7,8 @@ web UI (installable as an app) and an Android app.
 - **Cloud emulation**: the speakers' marge, BMX, orion, update and stats endpoints, served locally.
 - **Migration**: telnet, SSH or USB stick; backup first, five-point verification, revert at any time. Firmware is never touched.
 - **Radio**: radio-browser.info search, favorites, a stream proxy for http/https/HLS, song titles from the stream.
-- **Control**: presets, sources, volume with safety limits, persistent multiroom groups, scenes (TV mode), alarms, sleep timer, ST300 soundbar settings.
+- **Control**: presets, sources, volume with safety limits and night quiet hours, persistent multiroom groups, play everywhere, scenes (TV mode), alarms, sleep timer, ST300 soundbar settings.
+- **Speaker settings**: Bluetooth pairing, display clock (kept in time), auto-off, AUX name, recently played, announcement gong, copy presets.
 - **API**: REST + WebSocket under `/api/v1`, OpenAPI 3.1, every action also in `touchhub-cli`.
 
 ## Quickstart: Proxmox LXC

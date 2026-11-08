@@ -22,6 +22,7 @@ import (
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 	"github.com/mortendnk/touchhub/server/internal/version"
 	"github.com/mortendnk/touchhub/server/web"
@@ -42,6 +43,7 @@ type App struct {
 	Devices   *devices.Manager
 	Scenes    *automation.Runner
 	Backups   *automation.Backups
+	Safety    *safety.Guard
 	Started   time.Time
 }
 
@@ -119,7 +121,12 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		a.Devices.DiscoverInterval = -1
 	}
 
-	a.Scenes = &automation.Runner{Devices: a.Devices, Store: st, PublicURL: public, MaxVolume: cfg.Safety.MaxVolume, Log: log}
+	a.Safety = &safety.Guard{
+		Store: st, Location: cfg.Location(), MaxVolume: cfg.Safety.MaxVolume, MaxVolumeStep: cfg.Safety.MaxVolumeStep,
+		Log: log.With("component", "safety"),
+	}
+	a.Devices.Safety = a.Safety
+	a.Scenes = &automation.Runner{Devices: a.Devices, Store: st, PublicURL: public, Safety: a.Safety, Log: log}
 	a.Backups = &automation.Backups{Store: st, DataDir: cfg.DataDir, Log: log.With("component", "backup")}
 
 	// A new ICY title changes now playing of every speaker on that station.
@@ -169,10 +176,12 @@ func (a *App) Router() http.Handler {
 		Store: a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
-		MaxVolume: a.Config.Safety.MaxVolume, MaxVolumeStep: a.Config.Safety.MaxVolumeStep,
+		Safety:  a.Safety,
 		Metrics: a.Config.Metrics.Enabled, MetricsPublic: a.Config.Metrics.Public,
 	}).Mount(r)
 	a.Streams.Mount(r)
+	// Fetched by speakers for announcements; they cannot send an API key.
+	r.Get(media.ChimePath, media.ServeChime)
 	a.Cloud.Mount(r)
 
 	r.NotFound(web.Handler().ServeHTTP)

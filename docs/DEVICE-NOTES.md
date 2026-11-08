@@ -33,5 +33,12 @@ Observations from the real devices on the reference network (192.168.178.0/24). 
 
 - Soundbar settings verified on the real device through TouchHub (2026-11-08, in standby): dialog mode on/off, AV sync 10/0, bass 50/25, treble 25/0, center 40/30, each read back and restored. CEC and HDMI were only written with their current values (changing CEC can switch the TV on). The TV-Modus scene on the real device is left for the acceptance test in daytime.
 
+## GET endpoints that are actions (2026-11-08)
+Several SoundTouch endpoints change state on a plain GET and answer `<status>/path</status>`. Reading `/lowPowerStandby` sent both real speakers into low-power standby: HTTP, WebSocket and telnet went silent while ping still answered, Wake-on-LAN did not help, the power button did. Never probe unknown endpoints with GET on a real device. Known action GETs: `/lowPowerStandby`, `/powersaving`, `/enterBluetoothPairing`, `/clearBluetoothPaired`, `/enterPairingMode`, `/clearPairedList`, `/factoryDefault`, `/swUpdateStart`, `/swUpdateAbort`, `/playNotification`, `/selectLastSource`, `/selectLastWiFiSource`, `/selectLastSoundTouchSource`, `/setup`.
+
+Plain reads used by TouchHub: `/info`, `/now_playing`, `/volume`, `/bass`, `/bassCapabilities`, `/presets`, `/sources`, `/capabilities`, `/supportedURLs`, `/getZone`, `/name`, `/networkInfo`, `/netStats`, `/recents`, `/clockDisplay`, `/clockTime`, `/systemtimeout`, `/bluetoothInfo`, `/audiodspcontrols`, `/audioproducttonecontrols`, `/audioproductlevelcontrols`, `/productcechdmicontrol`, `/producthdmiassignmentcontrols`, `/audiospeakerattributeandsetting`, `/rebroadcastlatencymode`.
+
+Read on both speakers: `/clockDisplay` `<clockConfig timezoneInfo="Europe/Berlin" userEnable="false" timeFormat="TIME_FORMAT_24HOUR_ID" brightnessLevel="70" .../>` (also on the ST300, which has no display), `/systemtimeout` `powersaving_enabled=true`, `/bluetoothInfo` only the adapter MAC (no paired list), `/balance` `balanceAvailable=false`, `/listMediaServers` empty, `/language` 2. `/clockTime` month is 0-based (`month="10"` in November). The ST20 had `utcSyncTime="0"` (clock never synced since the cloud shutdown, D39). Only the ST300 knows `/systemtimeoutcontrol` (`autopowerdown`, `screensaver`).
+
 ## Discovery on this LAN
 SSDP finds both devices, mDNS finds none, the /24 subnet scan finds both.

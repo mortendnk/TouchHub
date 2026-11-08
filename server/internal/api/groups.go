@@ -212,7 +212,7 @@ func (s *Server) groupVolume(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err == nil {
-			err = c.SetVolume(s.safeVolume(st, req.Level))
+			err = c.SetVolume(s.safeVolume(r.Context(), st, req.Level))
 		}
 
 		if err != nil {

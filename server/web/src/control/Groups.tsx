@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link2, Plus, Trash2, Unlink } from "lucide-react";
-import { del, get, post, type Group } from "../api";
+import { Link2, Plus, Radio as Broadcast, Trash2, Unlink } from "lucide-react";
+import { del, get, post, type Device, type Group } from "../api";
 import { sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
-import { Badge, Button, Card, Dialog, Empty, Field, IconButton, Slider, inputClass, run } from "../ui";
+import { Badge, Button, Card, Dialog, Empty, Field, IconButton, Slider, inputClass, run, toast } from "../ui";
+import { control } from "./NowPlaying";
 
-export function Groups() {
+export function Groups({ device }: { device?: Device }) {
   const { t } = useT();
   const live = useLive();
   const devices = sortedDevices(live);
@@ -36,9 +37,22 @@ export function Groups() {
       title={t("groups")}
       actions={
         devices.length >= 2 && (
-          <IconButton label={t("groupNew")} onClick={() => setEditing(true)}>
-            <Plus size={18} />
-          </IconButton>
+          <>
+            {device && (
+              <IconButton
+                label={`${t("partyAll")}: ${device.name}`}
+                disabled={!device.online}
+                onClick={async () => {
+                  if (await control(device, "/party")) toast(t("partyDone"));
+                }}
+              >
+                <Broadcast size={18} />
+              </IconButton>
+            )}
+            <IconButton label={t("groupNew")} onClick={() => setEditing(true)}>
+              <Plus size={18} />
+            </IconButton>
+          </>
         )
       }
     >

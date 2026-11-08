@@ -73,7 +73,7 @@ var Profiles = map[string]Profile{
 		Model: "ST20", TypeName: "SoundTouch 20", ModuleType: "sm2", Variant: "spotty", Firmware: DefaultFirmware,
 		Bass:         BassCaps{Available: true, Min: -9, Max: 0},
 		Sources:      withBluetoothAndAirPlay(commonSources()),
-		ClockDisplay: true,
+		ClockDisplay: true, SpeakerTTS: true, // the real ST20 lists /speaker
 	},
 	"ST30": {
 		// Series I: no Bluetooth, no AirPlay 2. Often found on older firmware.

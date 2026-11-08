@@ -1,12 +1,16 @@
 package io.github.mortendnk.touchhub.device
 
 import io.github.mortendnk.touchhub.model.BassState
+import io.github.mortendnk.touchhub.model.BluetoothSettings
+import io.github.mortendnk.touchhub.model.ClockSettings
 import io.github.mortendnk.touchhub.model.Device
 import io.github.mortendnk.touchhub.model.ModelProfile
+import io.github.mortendnk.touchhub.model.NetworkSettings
 import io.github.mortendnk.touchhub.model.NowPlaying
 import io.github.mortendnk.touchhub.model.Preset
 import io.github.mortendnk.touchhub.model.ResolvedStation
 import io.github.mortendnk.touchhub.model.SourceStatus
+import io.github.mortendnk.touchhub.model.SpeakerSettings
 import io.github.mortendnk.touchhub.model.VolumeState
 import io.github.mortendnk.touchhub.model.ZoneMember
 import io.github.mortendnk.touchhub.model.ZoneState
@@ -158,6 +162,62 @@ class SoundTouchClient(
         soap("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
     }
 
+    // Speaker settings and Bluetooth for direct mode. Only GETs known to be
+    // plain reads are used besides /enterBluetoothPairing and
+    // /clearBluetoothPaired, which are actions by design (see DEVICE-NOTES.md).
+
+    suspend fun bluetooth(action: String) {
+        when (action) {
+            "pair" -> get("/enterBluetoothPairing")
+            "clear" -> get("/clearBluetoothPaired")
+            "select" -> selectSource("BLUETOOTH", null)
+            else -> error("unknown Bluetooth action")
+        }
+    }
+
+    suspend fun settings(profile: ModelProfile): SpeakerSettings {
+        val sources = runCatching { parseSources(get("/sources")) }.getOrDefault(emptyList())
+        val clock = if ("clock_display" in profile.features.orEmpty()) runCatching { parseClock(get("/clockDisplay")) }.getOrNull() else null
+        val autoOff = runCatching { Xml.parse(get("/systemtimeout")).text("powersaving_enabled") == "true" }.getOrNull()
+        val aux = sources.firstOrNull { it.source == "AUX" }?.label
+        val btSources = sources.filter { it.source == "BLUETOOTH" }
+        val bt = if (btSources.isEmpty()) {
+            null
+        } else {
+            val mac = runCatching { Xml.parse(get("/bluetoothInfo")).attr("BluetoothMACAddress") }.getOrNull()
+            val np = runCatching { nowPlaying() }.getOrNull()
+            BluetoothSettings(mac = mac, ready = btSources.any { it.ready }, active = np?.source == "BLUETOOTH")
+        }
+        val net = runCatching { networkInfo() }.getOrDefault(emptyMap())
+        return SpeakerSettings(
+            clock = clock,
+            autoOff = autoOff,
+            auxName = aux,
+            bluetooth = bt,
+            network = net["ip"]?.let { NetworkSettings(ssid = net["ssid"], signal = net["signal"], ip = it, mac = net["mac"]) },
+        )
+    }
+
+    suspend fun setClock(enabled: Boolean? = null, format24: Boolean? = null) {
+        val attrs = buildList {
+            if (enabled != null) add("userEnable=\"$enabled\"")
+            if (format24 != null) add("timeFormat=\"" + (if (format24) "TIME_FORMAT_24HOUR_ID" else "TIME_FORMAT_12HOUR_ID") + "\"")
+        }.joinToString(" ")
+        post("/clockDisplay", "<clockDisplay><clockConfig $attrs /></clockDisplay>")
+    }
+
+    suspend fun setClockTimeNow() {
+        post("/clockTime", "<clockTime utcTime=\"${System.currentTimeMillis() / 1000}\" />")
+    }
+
+    suspend fun setAutoOff(on: Boolean) {
+        post("/systemtimeout", "<systemtimeout><powersaving_enabled>$on</powersaving_enabled></systemtimeout>")
+    }
+
+    suspend fun renameAux(name: String) {
+        post("/nameSource", "<ContentItem source=\"AUX\" sourceAccount=\"AUX\"><itemName>${Xml.escape(name)}</itemName></ContentItem>")
+    }
+
     /** Wi-Fi setup in AP mode: the speaker's own access point serves this API. */
     suspend fun addWirelessProfile(ssid: String, password: String, security: String = "wpa_or_wpa2") {
         post(
@@ -181,6 +241,21 @@ class SoundTouchClient(
     }
 
     companion object {
+        fun parseClock(xml: String): ClockSettings? {
+            val c = Xml.parse(xml).child("clockConfig") ?: return null
+            val format = when (c.attr("timeFormat")) {
+                "TIME_FORMAT_12HOUR_ID" -> "12"
+                "TIME_FORMAT_AUTO_ID" -> "auto"
+                else -> "24"
+            }
+            return ClockSettings(
+                enabled = c.attr("userEnable") == "true",
+                format = format,
+                brightness = c.attr("brightnessLevel")?.toIntOrNull() ?: 70,
+                timeZone = c.attr("timezoneInfo"),
+            )
+        }
+
         fun parseNowPlaying(xml: String): NowPlaying {
             val e = Xml.parse(xml)
             val source = e.attr("source").orEmpty()
@@ -297,6 +372,7 @@ class SoundTouchClient(
                 }
             }
             if (key != "st300") features += "bass"
+            if (key == "st20" || key == "st30") features += "clock_display"
             return ModelProfile(key = key, name = type, features = features.distinct())
         }
     }

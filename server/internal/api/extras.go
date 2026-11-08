@@ -1,0 +1,606 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gesellix/bose-soundtouch/pkg/models"
+	"github.com/go-chi/chi/v5"
+
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/safety"
+	"github.com/mortendnk/touchhub/server/internal/store"
+)
+
+// Features of the former Bose app that are not soundbar specific: speaker
+// settings, Bluetooth, recently played, announcements, play everywhere and
+// copying presets, plus quiet hours.
+
+// ---- speaker settings ----
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	st, err := s.Devices.Get(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	ep, err := s.Devices.Endpoint(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	c, err := s.Devices.Client(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, devices.ReadSettings(r.Context(), ep, c, st, s.timeout()))
+}
+
+// SettingsRequest changes speaker settings; omitted fields stay as they are.
+type SettingsRequest struct {
+	ClockEnabled    *bool   `json:"clock_enabled,omitempty"`
+	ClockFormat     string  `json:"clock_format,omitempty"` // "12", "24", "auto"
+	ClockBrightness *int    `json:"clock_brightness,omitempty"`
+	SyncClock       bool    `json:"sync_clock,omitempty"` // set the speaker clock to the server time
+	AutoOff         *bool   `json:"auto_off,omitempty"`
+	AuxName         *string `json:"aux_name,omitempty"`
+}
+
+var errSettingNotTaken = errors.New("the speaker did not take the setting")
+
+func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
+	var req SettingsRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	clock := req.ClockEnabled != nil || req.ClockFormat != "" || req.ClockBrightness != nil || req.SyncClock
+	if !clock && req.AutoOff == nil && req.AuxName == nil {
+		writeError(w, http.StatusBadRequest, errNothingToChange)
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+
+	st, err := s.Devices.Get(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	s.logger().Info("control", "device", id, "name", st.Name, "action", "settings", "remote", clientAddr(r), "agent", r.UserAgent())
+
+	if err := s.applySettings(st, req); err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	s.Devices.Reinspect(id)
+
+	st, err = s.Devices.RefreshNow(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	ep, _ := s.Devices.Endpoint(id)
+	c, _ := s.Devices.Client(id)
+	got := devices.ReadSettings(r.Context(), ep, c, st, s.timeout())
+
+	if err := settingsTaken(req, got); err != nil {
+		writeError(w, http.StatusBadGateway, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, got)
+}
+
+func (s *Server) applySettings(st devices.State, req SettingsRequest) error {
+	c, err := s.Devices.Client(st.DeviceID)
+	if err != nil {
+		return err
+	}
+
+	clockChange := req.ClockEnabled != nil || req.ClockFormat != "" || req.ClockBrightness != nil
+	if (clockChange || req.SyncClock) && !st.Profile.Has(devices.FeatureClock) {
+		return fmt.Errorf("%w: this speaker has no clock display", errBadRequest)
+	}
+
+	if clockChange {
+		cr := models.NewClockDisplayRequest()
+		if req.ClockEnabled != nil {
+			cr.SetEnabled(*req.ClockEnabled)
+		}
+
+		if req.ClockFormat != "" {
+			if !slices.Contains([]string{"12", "24", "auto"}, req.ClockFormat) {
+				return fmt.Errorf("%w: clock_format must be 12, 24 or auto", errBadRequest)
+			}
+
+			cr.SetFormat(models.ClockFormat(req.ClockFormat))
+		}
+
+		if req.ClockBrightness != nil {
+			if *req.ClockBrightness < 0 || *req.ClockBrightness > 100 {
+				return fmt.Errorf("%w: clock_brightness must be 0 to 100", errBadRequest)
+			}
+
+			cr.SetBrightness(*req.ClockBrightness)
+		}
+
+		if err := c.SetClockDisplay(cr); err != nil {
+			return err
+		}
+	}
+
+	if req.SyncClock {
+		if err := c.SetClockTimeNow(); err != nil {
+			return err
+		}
+	}
+
+	if req.AutoOff != nil {
+		if err := c.SetSystemTimeout(&models.SystemTimeout{PowerSavingEnabled: *req.AutoOff}); err != nil {
+			return err
+		}
+	}
+
+	if req.AuxName != nil {
+		name := strings.TrimSpace(*req.AuxName)
+		if name == "" || len(name) > 32 {
+			return fmt.Errorf("%w: aux_name must have 1 to 32 characters", errBadRequest)
+		}
+
+		if !st.Profile.Has(devices.FeatureAUX) {
+			return fmt.Errorf("%w: this speaker has no AUX input", errBadRequest)
+		}
+
+		if err := c.RenameSource("AUX", "AUX", name); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func settingsTaken(req SettingsRequest, got devices.Settings) error {
+	switch {
+	case req.ClockEnabled != nil && (got.Clock == nil || got.Clock.Enabled != *req.ClockEnabled),
+		req.ClockFormat != "" && (got.Clock == nil || got.Clock.Format != req.ClockFormat),
+		req.ClockBrightness != nil && (got.Clock == nil || absDiff(got.Clock.Brightness, *req.ClockBrightness) > 5):
+		return fmt.Errorf("%w: clock display", errSettingNotTaken)
+	case req.AutoOff != nil && (got.AutoOff == nil || *got.AutoOff != *req.AutoOff):
+		return fmt.Errorf("%w: auto-off", errSettingNotTaken)
+	case req.AuxName != nil && (got.AuxName == nil || *got.AuxName != strings.TrimSpace(*req.AuxName)):
+		return fmt.Errorf("%w: AUX name", errSettingNotTaken)
+	}
+
+	return nil
+}
+
+func absDiff(a, b int) int {
+	if a > b {
+		return a - b
+	}
+
+	return b - a
+}
+
+// ---- Bluetooth ----
+
+// BluetoothRequest: action "pair" (make the speaker visible for a new
+// phone), "select" (switch to Bluetooth) or "clear" (forget all phones).
+type BluetoothRequest struct {
+	Action string `json:"action"`
+}
+
+func (s *Server) bluetooth(w http.ResponseWriter, r *http.Request) {
+	var req BluetoothRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	s.control(w, r, func(_ context.Context, id string, st devices.State) error {
+		if !st.Profile.Has(devices.FeatureBluetooth) {
+			return fmt.Errorf("%w: this speaker has no Bluetooth", errBadRequest)
+		}
+
+		c, err := s.Devices.Client(id)
+		if err != nil {
+			return err
+		}
+
+		switch req.Action {
+		case "pair":
+			err = c.EnterBluetoothPairing()
+		case "select":
+			err = c.SelectBluetooth()
+		case "clear":
+			err = c.ClearBluetoothPaired()
+		default:
+			return fmt.Errorf("%w: action must be pair, select or clear", errBadRequest)
+		}
+
+		if err == nil {
+			s.Devices.Reinspect(id)
+			time.Sleep(300 * time.Millisecond) // let now playing follow
+		}
+
+		return err
+	})
+}
+
+// ---- recently played ----
+
+// RecentItem is one entry of the speaker's history.
+type RecentItem struct {
+	Index         int       `json:"index"`
+	Name          string    `json:"name"`
+	Source        string    `json:"source"`
+	SourceAccount string    `json:"source_account,omitempty"`
+	PlayedAt      time.Time `json:"played_at"`
+	// Playable is false for services that ended with the Bose cloud
+	// (TuneIn via Bose, SiriusXM, ...) or need an account TouchHub has not.
+	Playable  bool   `json:"playable"`
+	StationID string `json:"station_id,omitempty"`
+	StreamURL string `json:"stream_url,omitempty"`
+}
+
+func (s *Server) readRecents(id string) ([]RecentItem, []models.RecentsResponseItem, error) {
+	c, err := s.Devices.Client(id)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rr, err := c.GetRecents()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	out := make([]RecentItem, 0, len(rr.Items))
+	seen := map[string]bool{}
+
+	for i, it := range rr.Items {
+		ci := it.ContentItem
+		if ci == nil {
+			continue
+		}
+
+		item := RecentItem{Index: i, Name: ci.ItemName, Source: ci.Source, SourceAccount: ci.SourceAccount, PlayedAt: time.Unix(it.UTCTime, 0).UTC()}
+
+		switch ci.Source {
+		case "LOCAL_INTERNET_RADIO":
+			if rs, ok := media.ResolveForeignStation(ci.Location); ok {
+				item.Playable, item.StreamURL = true, rs.StreamURL
+				item.StationID, _ = media.StationIDFromStream(rs.StreamURL)
+
+				if rs.Name != "" {
+					item.Name = rs.Name
+				}
+			}
+		case "AUX", "BLUETOOTH", "PRODUCT":
+			item.Playable = true
+			if item.Name == "" || item.Name == ci.Source {
+				item.Name = ci.SourceAccount
+			}
+		}
+
+		// The same station often appears many times; keep the newest.
+		key := ci.Source + "|" + strings.ToLower(item.Name)
+		if seen[key] {
+			continue
+		}
+
+		seen[key] = true
+		out = append(out, item)
+	}
+
+	return out, rr.Items, nil
+}
+
+func (s *Server) listRecents(w http.ResponseWriter, r *http.Request) {
+	items, _, err := s.readRecents(chi.URLParam(r, "id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Server) playRecent(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Index int `json:"index"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	s.control(w, r, func(ctx context.Context, id string, d devices.State) error {
+		items, _, err := s.readRecents(id)
+		if err != nil {
+			return err
+		}
+
+		idx := slices.IndexFunc(items, func(it RecentItem) bool { return it.Index == req.Index })
+		if idx < 0 {
+			return fmt.Errorf("%w: no recent item %d", errBadRequest, req.Index)
+		}
+
+		it := items[idx]
+		if !it.Playable {
+			return fmt.Errorf("%w: %s can no longer be played without the Bose cloud", errBadRequest, it.Name)
+		}
+
+		c, err := s.Devices.Client(id)
+		if err != nil {
+			return err
+		}
+
+		if it.Source != "LOCAL_INTERNET_RADIO" {
+			return c.SelectSource(it.Source, it.SourceAccount)
+		}
+
+		st, err := s.stationFor(ctx, it)
+		if err != nil {
+			return err
+		}
+
+		if hasInternetRadio(d) {
+			return c.SelectContentItem(media.StationContentItem(s.PublicURL, st))
+		}
+
+		return c.PlayURLViaUPnP(media.StreamURL(s.PublicURL, st.ID))
+	})
+}
+
+// stationFor returns the TouchHub station behind a recent item. Stations of
+// other servers become TouchHub stations, so the speaker never talks to that
+// server again.
+func (s *Server) stationFor(ctx context.Context, it RecentItem) (store.Station, error) {
+	if it.StationID != "" {
+		if st, err := s.Store.GetStation(ctx, it.StationID); err == nil {
+			return st, nil
+		}
+	}
+
+	if it.StreamURL == "" || it.StationID != "" {
+		return store.Station{}, fmt.Errorf("%w: station of %q is unknown", errBadRequest, it.Name)
+	}
+
+	return s.Store.UpsertStation(ctx, store.Station{Name: it.Name, StreamURL: it.StreamURL, Source: "recent"})
+}
+
+// ---- announcements ----
+
+// NotifyRequest plays a short sound over the current content; the speaker
+// returns to what it played before. Without URL the built-in gong plays.
+type NotifyRequest struct {
+	URL     string `json:"url,omitempty"`
+	Volume  *int   `json:"volume,omitempty"`
+	Message string `json:"message,omitempty"` // shown in the speaker's now playing
+}
+
+func (s *Server) notify(w http.ResponseWriter, r *http.Request) {
+	var req NotifyRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	if req.URL != "" {
+		u, err := url.Parse(req.URL)
+		if err != nil || u.Scheme != "http" || u.Host == "" {
+			writeError(w, http.StatusBadRequest, errors.New("url must be a plain http:// address (speakers cannot play https)"))
+			return
+		}
+	}
+
+	s.control(w, r, func(ctx context.Context, id string, st devices.State) error {
+		if !st.Profile.Has(devices.FeatureTTS) {
+			return fmt.Errorf("%w: this speaker cannot play announcements", errBadRequest)
+		}
+
+		c, err := s.Devices.Client(id)
+		if err != nil {
+			return err
+		}
+
+		src := req.URL
+		if src == "" {
+			src = strings.TrimSuffix(s.PublicURL, "/") + media.ChimePath
+		}
+
+		msg := req.Message
+		if msg == "" {
+			msg = "TouchHub"
+		}
+
+		var vol []int
+		if req.Volume != nil {
+			vol = append(vol, s.safeVolume(ctx, st, *req.Volume))
+		}
+
+		return c.PlayURL(src, "TouchHub", "TouchHub", msg, "announcement", vol...)
+	})
+}
+
+// ---- play everywhere ----
+
+func (s *Server) party(w http.ResponseWriter, r *http.Request) {
+	s.control(w, r, func(ctx context.Context, id string, _ devices.State) error {
+		g := store.Group{Name: "Überall", MasterID: id}
+
+		for _, d := range s.Devices.List() {
+			if d.Online && d.DeviceID != id {
+				g.Members = append(g.Members, d.DeviceID)
+			}
+		}
+
+		if len(g.Members) == 0 {
+			return fmt.Errorf("%w: no other speaker is online", errBadRequest)
+		}
+
+		return s.Devices.ApplyGroup(ctx, g)
+	})
+}
+
+// ---- copy presets ----
+
+// CopyPresetsRequest copies all six presets to other speakers.
+type CopyPresetsRequest struct {
+	Targets []string `json:"targets"`
+}
+
+// CopyPresetsResult reports per target speaker.
+type CopyPresetsResult struct {
+	DeviceID string `json:"device_id"`
+	Copied   int    `json:"copied"`
+	Error    string `json:"error,omitempty"`
+}
+
+func (s *Server) copyPresets(w http.ResponseWriter, r *http.Request) {
+	var req CopyPresetsRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+	if len(req.Targets) == 0 {
+		writeError(w, http.StatusBadRequest, errors.New("targets must name at least one speaker"))
+		return
+	}
+
+	c, err := s.Devices.Client(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	presets, err := c.GetPresets()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	s.logger().Info("control", "device", id, "action", "presets/copy", "targets", req.Targets, "remote", clientAddr(r))
+
+	results := make([]CopyPresetsResult, 0, len(req.Targets))
+
+	for _, target := range req.Targets {
+		res := CopyPresetsResult{DeviceID: target}
+		if err := s.copyPresetsTo(r.Context(), presets, id, target, &res); err != nil {
+			res.Error = err.Error()
+		}
+
+		results = append(results, res)
+		s.Devices.Refresh(target)
+	}
+
+	writeJSON(w, http.StatusOK, results)
+}
+
+func (s *Server) copyPresetsTo(ctx context.Context, presets *models.Presets, from, target string, res *CopyPresetsResult) error {
+	if target == from {
+		return errors.New("source and target are the same speaker")
+	}
+
+	st, err := s.Devices.Get(target)
+	if err != nil {
+		return err
+	}
+
+	tc, err := s.Devices.Client(target)
+	if err != nil {
+		return err
+	}
+
+	for _, p := range presets.Preset {
+		if p.ContentItem == nil || p.ID < 1 || p.ID > 6 {
+			continue
+		}
+
+		ci := p.ContentItem
+
+		if ci.Source == "LOCAL_INTERNET_RADIO" {
+			if !hasInternetRadio(st) {
+				return errNoRadioSource
+			}
+
+			// Re-point at TouchHub, whatever server the original used.
+			if rs, ok := media.ResolveForeignStation(ci.Location); ok {
+				sid, own := media.StationIDFromStream(rs.StreamURL)
+
+				station, err := s.Store.GetStation(ctx, sid)
+				if !own || err != nil {
+					station, err = s.Store.UpsertStation(ctx, store.Station{Name: firstNonEmpty(rs.Name, ci.ItemName), StreamURL: rs.StreamURL, ImageURL: rs.ImageURL, Source: "preset"})
+					if err != nil {
+						return err
+					}
+				}
+
+				ci = media.StationContentItem(s.PublicURL, station)
+			}
+		}
+
+		if err := tc.StorePreset(p.ID, ci); err != nil {
+			return fmt.Errorf("preset %d: %w", p.ID, err)
+		}
+
+		res.Copied++
+	}
+
+	return nil
+}
+
+func firstNonEmpty(v ...string) string {
+	for _, s := range v {
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+
+	return ""
+}
+
+// ---- quiet hours ----
+
+func (s *Server) getQuietHours(w http.ResponseWriter, r *http.Request) {
+	q := s.Safety.QuietHours(r.Context())
+	maxVol, active := s.Safety.Max(r.Context())
+
+	writeJSON(w, http.StatusOK, map[string]any{"quiet_hours": q, "active": active, "max_volume_now": maxVol})
+}
+
+func (s *Server) putQuietHours(w http.ResponseWriter, r *http.Request) {
+	var q safety.QuietHours
+	if !decodeBody(w, r, &q) {
+		return
+	}
+
+	if s.Safety == nil {
+		writeError(w, http.StatusServiceUnavailable, errors.New("volume safety is not configured"))
+		return
+	}
+
+	if err := s.Safety.SetQuietHours(r.Context(), q); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	s.logger().Info("quiet hours changed", "enabled", q.Enabled, "start", q.Start, "end", q.End, "max", q.MaxVolume, "enforce", q.Enforce, "remote", clientAddr(r))
+
+	s.getQuietHours(w, r)
+}

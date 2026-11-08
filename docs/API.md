@@ -32,6 +32,12 @@ under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli
 | Presets | `GET /devices/{id}/presets`, `PUT/DELETE /devices/{id}/presets/{slot}`, `POST .../{slot}/play` | `preset list/set/clear/play` |
 | Radio | `GET /radio/search`, `GET/POST /stations`, `GET/PATCH/DELETE /stations/{id}`, `GET /stations/{id}/art` | `radio search`, `station ...` |
 | Soundbar | `POST /devices/{id}/{audio,tone,levels,cec,hdmi}` | `soundbar`, `audio`, `tone`, `levels`, `cec`, `hdmi` |
+| Speaker settings | `GET/PATCH /devices/{id}/settings` (clock display, auto-off, AUX name, Wi-Fi and versions) | `settings` |
+| Bluetooth | `POST /devices/{id}/bluetooth` (`pair`, `select`, `clear`) | `bluetooth` |
+| History | `GET /devices/{id}/recents`, `POST /devices/{id}/recents/play` | `recents`, `recents play` |
+| Announcements | `POST /devices/{id}/notify` (gong or http URL; also a webhook for doorbells) | `notify` |
+| Everywhere, copy | `POST /devices/{id}/party`, `POST /devices/{id}/presets/copy` | `party`, `preset copy` |
+| Quiet hours | `GET/PUT /system/quiet-hours` | `quiet-hours` |
 | Scenes | `GET/POST /scenes`, `POST /scenes/tv-mode`, `PUT/DELETE /scenes/{id}`, `POST /scenes/{id}/run` (webhook) | `scene list/run/tv-mode/delete` |
 | Groups | `GET/POST /groups`, `PUT/DELETE /groups/{id}`, `POST /groups/{id}/{apply,dissolve,volume}` | `group ...` |
 | Migration | `POST /migration/{scan,start,verify,revert,presets}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |

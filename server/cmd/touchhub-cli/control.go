@@ -378,6 +378,7 @@ func presetCommand() *cli.Command {
 	return &cli.Command{
 		Name: "preset", Usage: "hardware presets 1-6",
 		Subcommands: []*cli.Command{
+			presetCopyCommand(),
 			{
 				Name: "list", ArgsUsage: "<device>", Flags: apiFlags(),
 				Action: func(c *cli.Context) error {

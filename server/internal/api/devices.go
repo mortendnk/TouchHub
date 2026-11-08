@@ -131,11 +131,11 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 
 		switch {
 		case req.Level != nil:
-			if err := c.SetVolume(s.safeVolume(st, *req.Level)); err != nil {
+			if err := c.SetVolume(s.safeVolume(r.Context(), st, *req.Level)); err != nil {
 				return err
 			}
 		case req.Delta != nil && st.Volume != nil:
-			if err := c.SetVolume(s.safeVolume(st, st.Volume.Level+*req.Delta)); err != nil {
+			if err := c.SetVolume(s.safeVolume(r.Context(), st, st.Volume.Level+*req.Delta)); err != nil {
 				return err
 			}
 		}
@@ -456,20 +456,13 @@ func clamp(v, lo, hi int) int {
 // safeVolume caps a requested volume: never above MaxVolume, and never more
 // than MaxVolumeStep above the current level in one request, so a stray tap
 // or a buggy client cannot blast a speaker at night.
-func (s *Server) safeVolume(st devices.State, want int) int {
-	maxVol := s.MaxVolume
-	if maxVol <= 0 || maxVol > 100 {
-		maxVol = 100
+func (s *Server) safeVolume(ctx context.Context, st devices.State, want int) int {
+	var cur *int
+	if st.Volume != nil {
+		cur = &st.Volume.Level
 	}
 
-	v := max(0, min(maxVol, want))
-
-	if s.MaxVolumeStep > 0 && st.Volume != nil && v > st.Volume.Level+s.MaxVolumeStep {
-		s.logger().Warn("volume jump limited", "device", st.DeviceID, "current", st.Volume.Level, "requested", want, "set", st.Volume.Level+s.MaxVolumeStep)
-		v = st.Volume.Level + s.MaxVolumeStep
-	}
-
-	return v
+	return s.Safety.Limit(ctx, st.DeviceID, cur, want)
 }
 
 func clientAddr(r *http.Request) string {

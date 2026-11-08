@@ -78,8 +78,11 @@ fun DeviceDetail(d: Device, vm: SpeakersViewModel, modifier: Modifier = Modifier
         NowPlayingCard(d, vm)
         VolumeCard(d, vm)
         PresetsCard(d, vm, server)
+        if (server) RecentsCard(d, vm)
         if (server && d.pro != null) SoundbarCard(d, vm)
         ZoneCard(d, vm, server)
+        BluetoothCard(d, vm)
+        SpeakerSettingsCard(d, vm, server)
         InfoCard(d, vm)
         Spacer(Modifier.height(24.dp))
     }

@@ -161,6 +161,21 @@ type State struct {
 	DSP         DSP
 	SpeakerPlay []string // URLs sent to /speaker (ST10)
 	AVTransport string   // last SetAVTransportURI
+	Extras      Extras
+}
+
+// Extras is the state behind the speaker settings of the former Bose app.
+type Extras struct {
+	BTPairing   bool   // in Bluetooth pairing mode
+	BTPaired    bool   // a phone is paired (BLUETOOTH source READY)
+	BTClears    int    // calls of /clearBluetoothPaired
+	ClockOn     bool   // display clock enabled
+	ClockFormat string // TIME_FORMAT_24HOUR_ID ...
+	Brightness  int
+	ClockUTC    int64 // last time set via /clockTime
+	PowerSaving bool  // auto-off
+	AuxLabel    string
+	Recents     []ContentItem // newest first
 }
 
 // Device is a running fake SoundTouch speaker.
@@ -180,7 +195,7 @@ type Device struct {
 	// its own goroutine and may overlap a reboot triggered by a test.
 	sshMu sync.Mutex
 	ssh   *sshServer
-	mdns                    interface{ Shutdown() error }
+	mdns  interface{ Shutdown() error }
 
 	usbSSHListen string
 
@@ -234,6 +249,7 @@ func Start(cfg Config) (*Device, error) {
 			Runtime:     cfg.URLs,
 			Files:       map[string]string{PrivateCfgPath: RenderPrivateCfg(cfg.URLs)},
 			AccountUUID: "",
+			Extras:      Extras{ClockFormat: "TIME_FORMAT_24HOUR_ID", Brightness: 70, PowerSaving: true, AuxLabel: "AUX IN"},
 			DSP: DSP{
 				AudioMode:      "AUDIO_MODE_DIRECT",
 				CECMode:        "CEC_MODE_ALTERNATE",

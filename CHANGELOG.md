@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Phase 8: Bose app parity and extras
+- Speaker settings: display clock (on/off, 12/24 h, brightness, set time), auto-off, AUX input name, Wi-Fi and firmware details (API, CLI `settings`, web UI, app).
+- Bluetooth: pairing mode, switch to Bluetooth, forget paired devices; only offered on speakers with Bluetooth (not the ST30 Series I).
+- Recently played with one-tap replay; stations from other servers play through TouchHub.
+- Announcements: built-in gong or any http URL over the current content (`/devices/{id}/notify`, usable as doorbell webhook).
+- Play everywhere (all online speakers join one), copy all presets to other speakers.
+- Quiet hours: lower maximum volume at night for everything TouchHub sets, on by default (22:00-07:00, max 20), optional enforcement for the speaker's own buttons.
+- TouchHub sets the clock of speakers with a display once a day (the Bose cloud used to).
+- Fix: fake device reboots no longer race (CI), longer Gradle wrapper download timeout.
+- Docs: GET endpoints that are actions on SoundTouch firmware (DEVICE-NOTES), D36-D40.
+
 ### Phase 7: SoundTouch 30 Series I, acceptance
 - Acceptance checklist (`docs/ACCEPTANCE.md`) against the real installation; fresh LXC ready in 2m08s.
 - Procedure for the ST30 Series I documented (firmware check, opt-in swupdate only after explicit approval, migration); the device is not available yet.

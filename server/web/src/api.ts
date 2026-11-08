@@ -58,6 +58,33 @@ export interface Device {
   pro?: Pro;
 }
 
+export interface Settings {
+  clock?: { enabled: boolean; format: "12" | "24" | "auto"; brightness: number; time_zone?: string; device_time?: string };
+  auto_off?: boolean;
+  aux_name?: string;
+  bluetooth?: { mac?: string; ready: boolean; active: boolean };
+  network?: { ssid?: string; signal?: string; frequency_mhz?: number; ip?: string; mac?: string };
+  components: { category: string; version?: string; serial?: string }[];
+}
+
+export interface RecentItem {
+  index: number;
+  name: string;
+  source: string;
+  source_account?: string;
+  played_at: string;
+  playable: boolean;
+  station_id?: string;
+}
+
+export interface QuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+  max_volume: number;
+  enforce: boolean;
+}
+
 export interface Range {
   value: number;
   min: number;

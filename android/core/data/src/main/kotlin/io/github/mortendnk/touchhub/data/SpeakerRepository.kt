@@ -7,13 +7,22 @@ import dagger.hilt.components.SingletonComponent
 import io.github.mortendnk.touchhub.device.SoundTouchClient
 import io.github.mortendnk.touchhub.device.Ssdp
 import io.github.mortendnk.touchhub.model.Device
+import io.github.mortendnk.touchhub.model.QuietHours
+import io.github.mortendnk.touchhub.model.QuietHoursState
+import io.github.mortendnk.touchhub.model.RecentItem
+import io.github.mortendnk.touchhub.model.SpeakerSettings
 import io.github.mortendnk.touchhub.model.Station
 import io.github.mortendnk.touchhub.model.TouchHubJson
+import io.github.mortendnk.touchhub.network.BluetoothRequest
+import io.github.mortendnk.touchhub.network.CopyPresetsRequest
+import io.github.mortendnk.touchhub.network.IndexRequest
 import io.github.mortendnk.touchhub.network.KeyRequest
 import io.github.mortendnk.touchhub.network.LevelRequest
 import io.github.mortendnk.touchhub.network.NameRequest
+import io.github.mortendnk.touchhub.network.NotifyRequest
 import io.github.mortendnk.touchhub.network.PowerRequest
 import io.github.mortendnk.touchhub.network.PresetRequest
+import io.github.mortendnk.touchhub.network.SettingsRequest
 import io.github.mortendnk.touchhub.network.SourceRequest
 import io.github.mortendnk.touchhub.network.StationRequest
 import io.github.mortendnk.touchhub.network.TouchHubClient
@@ -309,6 +318,52 @@ class SpeakerRepository @Inject constructor(
     }
 
     suspend fun networkInfo(id: String): Map<String, String> = direct(id).networkInfo()
+
+    // Bluetooth, speaker settings and play everywhere work in both modes.
+
+    suspend fun bluetooth(id: String, action: String) =
+        act(id, { api.bluetooth(id, BluetoothRequest(action)) }) { bluetooth(action) }
+
+    suspend fun settings(id: String): SpeakerSettings {
+        val c = client
+        if (c != null) return c.api.settings(id)
+        val d = byId.value[id] ?: error("unknown speaker")
+        return direct(id).settings(d.profile)
+    }
+
+    suspend fun changeSettings(id: String, req: SettingsRequest): SpeakerSettings {
+        val c = client
+        if (c != null) return c.api.changeSettings(id, req)
+        val dc = direct(id)
+        if (req.clockEnabled != null || req.clockFormat != null) dc.setClock(req.clockEnabled, req.clockFormat?.let { it == "24" })
+        if (req.syncClock == true) dc.setClockTimeNow()
+        req.autoOff?.let { dc.setAutoOff(it) }
+        req.auxName?.let { dc.renameAux(it) }
+        return settings(id)
+    }
+
+    suspend fun party(id: String) {
+        val c = client
+        if (c != null) {
+            put(c.api.party(id))
+        } else {
+            formZone(id, byId.value.values.filter { it.online && it.deviceId != id }.map { it.deviceId })
+        }
+    }
+
+    // Server only: the stream proxy, the gong and quiet hours live there.
+
+    suspend fun recents(id: String): List<RecentItem> = requireServer().api.recents(id)
+
+    suspend fun playRecent(id: String, index: Int) = put(requireServer().api.playRecent(id, IndexRequest(index)))
+
+    suspend fun chime(id: String) = put(requireServer().api.notify(id, NotifyRequest()))
+
+    suspend fun copyPresets(id: String, targets: List<String>) = requireServer().api.copyPresets(id, CopyPresetsRequest(targets))
+
+    suspend fun quietHours(): QuietHoursState = requireServer().api.quietHours()
+
+    suspend fun setQuietHours(q: QuietHours): QuietHoursState = requireServer().api.setQuietHours(q)
 
     suspend fun refresh(id: String) {
         val c = client

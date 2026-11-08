@@ -88,4 +88,21 @@ class ParserTest {
         }
         assertTrue(result.isFailure)
     }
+
+    @Test fun clockDisplayFromRealSt20() {
+        // Captured from the real ST20.
+        val c = SoundTouchClient.parseClock("""<?xml version="1.0" encoding="UTF-8" ?><clockDisplay><clockConfig timezoneInfo="Europe/Berlin" userEnable="false" timeFormat="TIME_FORMAT_24HOUR_ID" userOffsetMinute="0" brightnessLevel="70" userUtcTime="0" /></clockDisplay>""")!!
+        assertEquals(false, c.enabled)
+        assertEquals("24", c.format)
+        assertEquals(70, c.brightness)
+        assertEquals("Europe/Berlin", c.timeZone)
+    }
+
+    @Test fun st30SeriesOneHasNoBluetooth() {
+        val noBt = SoundTouchClient.profileFor("SoundTouch 30", listOf(io.github.mortendnk.touchhub.model.SourceStatus(source = "AUX", status = "READY")))
+        assertTrue("bluetooth" !in noBt.features.orEmpty())
+        assertTrue("clock_display" in noBt.features.orEmpty())
+        val withBt = SoundTouchClient.profileFor("SoundTouch 20", listOf(io.github.mortendnk.touchhub.model.SourceStatus(source = "BLUETOOTH", status = "UNAVAILABLE")))
+        assertTrue("bluetooth" in withBt.features.orEmpty())
+    }
 }

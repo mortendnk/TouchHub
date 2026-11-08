@@ -34,14 +34,14 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 |---|---|---|
 | ST300 migrated | run #2; account re-paired (D26), presets restored from backup #2, preset 1 plays | ✅ |
 | TV/HDMI/dialog/CEC controllable from the web UI | dialog, AV sync, bass, treble, center changed and restored on the real ST300; CEC and HDMI written with their current values | ✅ |
-| Scene "TV-Modus" works | fake devices in tests; on the real ST300 | ⏳ (needs the TV on, daytime) |
+| Scene "TV-Modus" works | real ST300 (TV over optical, 2026-11-08 10:01): switched to PRODUCT/TV with dialog mode, volume unchanged at 10, ST20 kept in standby; then restored | ✅ |
 
 ## Phase 5: Android app
 | Check | How | Status |
 |---|---|---|
 | Direct mode, server mode, Android integration (§5.3, §5.4) | see android/README.md; unit, Robolectric and screenshot tests | ✅ |
 | Release APK built | `assembleRelease`, R8, signed with the local keystore | ✅ |
-| App on a real phone against the real server | owner installs `dist/touchhub-android-0.5.0.apk` | ⏳ |
+| App on a real phone against the real server | owner installed the APK and connected by QR code | ✅ |
 
 ## Phase 6: Deployment, documentation, hardening
 | Check | How | Status |
@@ -51,6 +51,17 @@ simulated devices of `internal/fakedevice`. ✅ = verified, ⏳ = open, ➖ = no
 | Docker image | built by the release workflow on the first tag (no Docker on the dev PC) | ⏳ |
 | Troubleshooting and security section | docs/TROUBLESHOOTING.md | ✅ |
 | Backups nightly, restore by CLI | `internal/automation` tests | ✅ |
+
+## Phase 8: Bose app parity and extras
+| Check | How | Status |
+|---|---|---|
+| Speaker settings (clock display, auto-off, AUX name, Wi-Fi, versions) | API tests against fake ST20/ST300, web UI in the browser; real speakers: read only so far | ✅ / ⏳ real write |
+| Bluetooth pair, select, forget; hidden on the ST30 Series I | API tests, web UI in the browser, app unit test for the profile | ✅ / ⏳ real speaker |
+| Recently played, stations of other servers play through TouchHub | API test | ✅ |
+| Announcement gong with volume guard | API test (fake ST20) | ✅ / ⏳ real speaker |
+| Play everywhere, copy presets | API tests, web UI in the browser | ✅ |
+| Quiet hours default 22-07 max 20, enforcement opt-in | unit and API tests | ✅ |
+| Clock sync once a day | fake device | ✅ |
 
 ## Phase 7: SoundTouch 30 Series I
 | Check | How | Status |

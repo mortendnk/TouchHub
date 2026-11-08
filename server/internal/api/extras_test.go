@@ -1,0 +1,233 @@
+package api_test
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/safety"
+)
+
+func addBoth(e *env) (a, b devices.State) {
+	e.t.Helper()
+	e.must("POST", "/devices", map[string]string{"host": e.dev1.HTTPAddr()}, &a)
+	e.must("POST", "/devices", map[string]string{"host": e.dev2.HTTPAddr()}, &b)
+
+	return a, b
+}
+
+func TestSpeakerSettings(t *testing.T) {
+	e := newEnv(t)
+	d, _ := addBoth(e)
+	id := "/devices/" + d.DeviceID
+
+	var s devices.Settings
+	e.must("GET", id+"/settings", nil, &s)
+
+	if s.Clock == nil || s.Clock.Enabled || s.Clock.Format != "24" || s.AutoOff == nil || !*s.AutoOff || s.AuxName == nil || *s.AuxName != "AUX IN" {
+		t.Fatalf("initial settings = %+v clock=%+v", s, s.Clock)
+	}
+
+	if s.Bluetooth == nil || s.Bluetooth.Ready || s.Bluetooth.MAC != "AA:AA:AA:AA:AA:A1" || s.Network == nil || s.Network.SSID != "FakeNet" || len(s.Components) == 0 {
+		t.Fatalf("bluetooth/network = %+v %+v %v", s.Bluetooth, s.Network, s.Components)
+	}
+
+	on, off, bright, aux := true, false, 40, "Plattenspieler"
+	e.must("PATCH", id+"/settings", api.SettingsRequest{ClockEnabled: &on, ClockFormat: "12", ClockBrightness: &bright, AutoOff: &off, AuxName: &aux, SyncClock: true}, &s)
+
+	if !s.Clock.Enabled || s.Clock.Format != "12" || s.Clock.Brightness != 40 || *s.AutoOff || *s.AuxName != "Plattenspieler" {
+		t.Fatalf("after patch = %+v clock=%+v", s, s.Clock)
+	}
+
+	if code := e.do("PATCH", id+"/settings", map[string]any{}, nil); code != http.StatusBadRequest {
+		t.Fatalf("empty patch: %d", code)
+	}
+
+	if code := e.do("PATCH", id+"/settings", api.SettingsRequest{ClockFormat: "13"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad clock format: %d", code)
+	}
+
+	// The ST300 has no clock display.
+	st300, err := fakedevice.Start(fakedevice.Config{Model: "ST300", DeviceID: "04A316000300", Name: "TV"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st300.Close()
+
+	var tv devices.State
+	e.must("POST", "/devices", map[string]string{"host": st300.HTTPAddr()}, &tv)
+
+	if code := e.do("PATCH", "/devices/"+tv.DeviceID+"/settings", api.SettingsRequest{ClockEnabled: &on}, nil); code != http.StatusBadRequest {
+		t.Fatalf("clock on ST300: %d", code)
+	}
+}
+
+func TestBluetooth(t *testing.T) {
+	e := newEnv(t)
+	d, _ := addBoth(e)
+	id := "/devices/" + d.DeviceID
+
+	var st devices.State
+	e.must("POST", id+"/bluetooth", api.BluetoothRequest{Action: "pair"}, &st)
+
+	if st.NowPlaying == nil || st.NowPlaying.Source != "BLUETOOTH" {
+		t.Fatalf("pairing should switch to Bluetooth: %+v", st.NowPlaying)
+	}
+
+	e.dev1.PairPhone()
+
+	var s devices.Settings
+	e.must("GET", id+"/settings", nil, &s)
+
+	if !s.Bluetooth.Ready || !s.Bluetooth.Active {
+		t.Fatalf("after pairing: %+v", s.Bluetooth)
+	}
+
+	e.must("POST", id+"/bluetooth", api.BluetoothRequest{Action: "clear"}, &st)
+	e.must("GET", id+"/settings", nil, &s)
+
+	if s.Bluetooth.Ready {
+		t.Fatalf("after clear: %+v", s.Bluetooth)
+	}
+
+	if code := e.do("POST", id+"/bluetooth", api.BluetoothRequest{Action: "unpair-everything"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("unknown action: %d", code)
+	}
+
+	// The ST30 Series I has no Bluetooth.
+	st30, err := fakedevice.Start(fakedevice.Config{Model: "ST30", DeviceID: "C0FFEE000030", Name: "Bad"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st30.Close()
+
+	var old devices.State
+	e.must("POST", "/devices", map[string]string{"host": st30.HTTPAddr()}, &old)
+
+	if old.Profile.Has(devices.FeatureBluetooth) {
+		t.Fatal("ST30 Series I must not offer Bluetooth")
+	}
+
+	if code := e.do("POST", "/devices/"+old.DeviceID+"/bluetooth", api.BluetoothRequest{Action: "pair"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("Bluetooth on ST30 Series I: %d", code)
+	}
+}
+
+func TestRecentsAndCopyPresets(t *testing.T) {
+	e := newEnv(t)
+	a, b := addBoth(e)
+
+	// A station from a foreign server in the history becomes a TouchHub station.
+	foreign := "http://soundploy.example/v2/orion/station?data=eyJuYW1lIjoiUmFkaW8gQk9CISIsInN0cmVhbVVybCI6Imh0dHBzOi8vc3RyZWFtcy5yYWRpb2JvYi5kZS9ib2ItbGl2ZS9tcDMtMTkyLyIsImltYWdlVXJsIjoiIn0="
+	e.dev1.Update(func(s *fakedevice.State) {
+		s.Presets[0] = &fakedevice.Preset{ID: 1, Content: fakedevice.ContentItem{Source: "LOCAL_INTERNET_RADIO", Type: "stationurl", Location: foreign, ItemName: "orion station", IsPresetable: true}}
+	})
+
+	e.must("POST", "/devices/"+a.DeviceID+"/presets/1/play", nil, nil)
+	e.must("POST", "/devices/"+a.DeviceID+"/source", map[string]string{"source": "AUX"}, nil)
+
+	var items []api.RecentItem
+	e.must("GET", "/devices/"+a.DeviceID+"/recents", nil, &items)
+
+	if len(items) != 2 || items[0].Source != "AUX" || items[1].Name != "Radio BOB!" || !items[1].Playable {
+		t.Fatalf("recents = %+v", items)
+	}
+
+	var st devices.State
+	e.must("POST", "/devices/"+a.DeviceID+"/recents/play", map[string]int{"index": items[1].Index}, &st)
+
+	if st.NowPlaying == nil || !strings.HasPrefix(st.NowPlaying.Location, "http://hub.test:8000/") {
+		t.Fatalf("recent should play through TouchHub: %+v", st.NowPlaying)
+	}
+
+	// Copy presets: the foreign preset arrives re-pointed at TouchHub.
+	var res []api.CopyPresetsResult
+	e.must("POST", "/devices/"+a.DeviceID+"/presets/copy", api.CopyPresetsRequest{Targets: []string{b.DeviceID}}, &res)
+
+	if len(res) != 1 || res[0].Copied != 1 || res[0].Error != "" {
+		t.Fatalf("copy = %+v", res)
+	}
+
+	p := e.dev2.Snapshot().Presets[0]
+	if p == nil || !strings.HasPrefix(p.Content.Location, "http://hub.test:8000/") {
+		t.Fatalf("copied preset = %+v", p)
+	}
+}
+
+func TestNotifyPartyAndQuietHours(t *testing.T) {
+	e := newEnv(t)
+	a, b := addBoth(e)
+
+	vol := 95
+	var st devices.State
+	e.must("POST", "/devices/"+a.DeviceID+"/notify", api.NotifyRequest{Volume: &vol}, &st)
+
+	got := e.dev1.Snapshot().SpeakerPlay
+	if len(got) != 1 || got[0] != "http://hub.test:8000"+media.ChimePath {
+		t.Fatalf("speaker play = %v", got)
+	}
+
+	if code := e.do("POST", "/devices/"+a.DeviceID+"/notify", api.NotifyRequest{URL: "https://example.invalid/x.mp3"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("https url: %d", code)
+	}
+
+	// The gong is served without API key.
+	resp, err := http.Get(e.srv.URL + media.ChimePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	head, _ := io.ReadAll(io.LimitReader(resp.Body, 4))
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK || string(head) != "RIFF" {
+		t.Fatalf("chime: %d %q", resp.StatusCode, head)
+	}
+
+	e.must("POST", "/devices/"+a.DeviceID+"/party", nil, &st)
+
+	if st.Zone == nil || st.Zone.Role != "master" || len(st.Zone.Members) == 0 {
+		t.Fatalf("party zone = %+v", st.Zone)
+	}
+
+	_ = b
+
+	// Quiet hours: default 22-07, max 20.
+	var q struct {
+		QuietHours safety.QuietHours `json:"quiet_hours"`
+		Active     bool              `json:"active"`
+	}
+	e.must("GET", "/system/quiet-hours", nil, &q)
+
+	if !q.QuietHours.Enabled || q.QuietHours.MaxVolume != 20 || q.Active {
+		t.Fatalf("default quiet hours = %+v", q)
+	}
+
+	*e.clock = time.Date(2026, 11, 8, 23, 30, 0, 0, time.UTC)
+
+	e.must("POST", "/devices/"+b.DeviceID+"/volume", map[string]int{"level": 5}, &st)
+	e.must("POST", "/devices/"+b.DeviceID+"/volume", map[string]int{"delta": 18}, &st)
+
+	if st.Volume.Level != 20 {
+		t.Fatalf("night volume = %d, want 20", st.Volume.Level)
+	}
+
+	if code := e.do("PUT", "/system/quiet-hours", safety.QuietHours{Enabled: true, Start: "7:61", End: "8:00"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("bad time: %d", code)
+	}
+
+	// Enforcement turns down a speaker that was raised on the device itself.
+	e.must("PUT", "/system/quiet-hours", safety.QuietHours{Enabled: true, Start: "22:00", End: "07:00", MaxVolume: 12, Enforce: true}, nil)
+	e.dev2.Update(func(s *fakedevice.State) { s.Volume = 60 })
+	e.must("POST", "/devices/"+b.DeviceID+"/refresh", nil, &st)
+
+	if e.dev2.Snapshot().Volume != 12 {
+		t.Fatalf("enforced volume = %d", e.dev2.Snapshot().Volume)
+	}
+}

@@ -475,6 +475,147 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
 
+  /devices/{id}/settings:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [devices]
+      summary: Speaker settings (clock display, auto-off, AUX name, Bluetooth, Wi-Fi, versions)
+      responses:
+        "200": { $ref: "#/components/responses/Settings" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [devices]
+      summary: Change speaker settings; each change is read back
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clock_enabled: { type: boolean }
+                clock_format: { type: string, enum: ["12", "24", auto] }
+                clock_brightness: { type: integer, minimum: 0, maximum: 100 }
+                sync_clock: { type: boolean, description: Set the speaker clock to the server time now }
+                auto_off: { type: boolean, description: Standby after inactivity }
+                aux_name: { type: string, maxLength: 32 }
+      responses:
+        "200": { $ref: "#/components/responses/Settings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/bluetooth:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Bluetooth pairing mode, switch to Bluetooth, or forget all paired phones
+      description: Only for speakers with a Bluetooth source (not the SoundTouch 30 Series I).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [pair, select, clear] }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/recents:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [devices]
+      summary: Recently played, newest first, duplicates removed
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RecentItem" }
+  /devices/{id}/recents/play:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Play an entry of the history; stations of other servers are played through TouchHub
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [index]
+              properties:
+                index: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/notify:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Play an announcement (gong or http URL) over the current content
+      description: >-
+        The speaker resumes what it played before. The volume is limited like every other volume
+        (maximum, step limit, quiet hours). Speakers with the "tts" feature only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, description: "plain http:// audio URL; default: the built-in gong" }
+                volume: { type: integer, minimum: 0, maximum: 100 }
+                message: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/party:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [groups]
+      summary: Play everywhere - every online speaker joins this one
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/presets/copy:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [presets]
+      summary: Copy all six presets to other speakers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targets]
+              properties:
+                targets: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: Result per target
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    device_id: { type: string }
+                    copied: { type: integer }
+                    error: { type: string }
   /radio/search:
     get:
       tags: [stations]
@@ -870,6 +1011,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /system/quiet-hours:
+    get:
+      tags: [system]
+      summary: Quiet hours (lower maximum volume at night)
+      responses:
+        "200": { $ref: "#/components/responses/QuietHours" }
+    put:
+      tags: [system]
+      summary: Change quiet hours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuietHoursSetting" }
+      responses:
+        "200": { $ref: "#/components/responses/QuietHours" }
+        "400": { $ref: "#/components/responses/Error" }
   /system/backup:
     post:
       tags: [system]
@@ -1069,6 +1227,61 @@ components:
           schema: { $ref: "#/components/schemas/MigrationResult" }
 
   schemas:
+    Settings:
+      type: object
+      properties:
+        clock:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            format: { type: string, enum: ["12", "24", auto] }
+            brightness: { type: integer }
+            time_zone: { type: string }
+            device_time: { type: string, examples: ["10:42"] }
+        auto_off: { type: boolean }
+        aux_name: { type: string }
+        bluetooth:
+          type: object
+          properties:
+            mac: { type: string }
+            ready: { type: boolean, description: A phone is paired }
+            active: { type: boolean, description: Bluetooth is playing or pairing }
+        network:
+          type: object
+          properties:
+            ssid: { type: string }
+            signal: { type: string }
+            frequency_mhz: { type: integer }
+            ip: { type: string }
+            mac: { type: string }
+        components:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { type: string }
+              version: { type: string }
+              serial: { type: string }
+    RecentItem:
+      type: object
+      properties:
+        index: { type: integer }
+        name: { type: string }
+        source: { type: string }
+        source_account: { type: string }
+        played_at: { type: string, format: date-time }
+        playable: { type: boolean }
+        station_id: { type: string }
+        stream_url: { type: string }
+    QuietHoursSetting:
+      type: object
+      required: [enabled, start, end, max_volume]
+      properties:
+        enabled: { type: boolean }
+        start: { type: string, examples: ["22:00"] }
+        end: { type: string, examples: ["07:00"] }
+        max_volume: { type: integer, minimum: 0, maximum: 100 }
+        enforce: { type: boolean, description: Also turn down changes made on the speaker itself }
     Error:
       type: object
       properties:

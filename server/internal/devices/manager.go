@@ -15,6 +15,7 @@ import (
 
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/safety"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
@@ -109,6 +110,12 @@ type Manager struct {
 	InfoInterval     time.Duration // /info, sources and port probe, default 5m
 	HTTPTimeout      time.Duration // default 4s
 	NoWebSocket      bool          // tests: rely on polling and explicit refreshes
+	// Safety turns speakers back down during quiet hours when the owner
+	// enabled enforcement (nil: never).
+	Safety *safety.Guard
+	// NoClockSync stops setting the clock of speakers with a display. The
+	// Bose cloud used to do that; without it the clock drifts or stays unset.
+	NoClockSync bool
 
 	mu      sync.RWMutex
 	devs    map[string]*managed
@@ -122,6 +129,7 @@ type managed struct {
 	state    State
 	lastJSON []byte
 	infoAt   time.Time
+	clockAt  time.Time
 	ws       *client.WebSocketClient
 	refresh  chan struct{}
 	restart  chan struct{}
@@ -372,6 +380,16 @@ func (m *Manager) RefreshNow(ctx context.Context, id string) (State, error) {
 	return md.state, nil
 }
 
+// Reinspect makes the next refresh re-read /info and /sources, e.g. after a
+// change that alters the source list (Bluetooth pairing, AUX name).
+func (m *Manager) Reinspect(id string) {
+	if md, ok := m.lookup(id); ok {
+		md.mu.Lock()
+		md.infoAt = time.Time{}
+		md.mu.Unlock()
+	}
+}
+
 // Remove forgets a device (it is rediscovered if it is still around).
 func (m *Manager) Remove(ctx context.Context, id string) error {
 	m.mu.Lock()
@@ -495,6 +513,17 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 
 	next.Pro = ReadPro(ctx, ep, c, profile, m.timeout())
 
+	if next.Volume != nil {
+		if limit, ok := m.Safety.Enforced(ctx, next.Volume.Level); ok {
+			if err := c.SetVolume(limit); err == nil {
+				m.log().Warn("quiet hours: volume turned down", "device", id, "was", next.Volume.Level, "now", limit)
+				next.Volume.Level = limit
+			}
+		}
+	}
+
+	m.syncClock(id, md, c, profile)
+
 	md.mu.Lock()
 	s := &md.state
 	s.Online, s.LastSeen = true, time.Now().UTC()
@@ -523,6 +552,31 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 	}
 
 	m.publishIfChanged(id, md)
+}
+
+// syncClock sets the clock of speakers with a display once a day.
+func (m *Manager) syncClock(id string, md *managed, c *client.Client, profile ModelProfile) {
+	if m.NoClockSync || !profile.Has(FeatureClock) {
+		return
+	}
+
+	md.mu.Lock()
+	due := time.Since(md.clockAt) > 24*time.Hour
+	if due {
+		md.clockAt = time.Now()
+	}
+	md.mu.Unlock()
+
+	if !due {
+		return
+	}
+
+	if err := c.SetClockTimeNow(); err != nil {
+		m.log().Debug("clock sync failed", "device", id, "err", err)
+		return
+	}
+
+	m.log().Debug("clock set", "device", id)
 }
 
 func (m *Manager) infoInterval() time.Duration {

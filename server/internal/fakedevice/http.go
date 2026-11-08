@@ -66,7 +66,7 @@ func (d *Device) httpHandler() http.Handler {
 	get("/getZone", d.zoneXML)
 	get("/name", func() string { return "<name>" + esc(d.state.Name) + "</name>" })
 	get("/networkInfo", d.networkInfoXML)
-	get("/recents", func() string { return "<recents />" })
+	d.registerExtras(mux, get)
 
 	if d.profile.ProductDSP {
 		get("/audiodspcontrols", d.dspXML)
@@ -202,6 +202,15 @@ func (d *Device) sourcesXML() string {
 	fmt.Fprintf(&b, `<sources deviceID="%s">`, d.cfg.DeviceID)
 
 	for _, s := range d.profile.Sources {
+		switch s.Source {
+		case "AUX":
+			s.Label = d.state.Extras.AuxLabel
+		case "BLUETOOTH":
+			if d.state.Extras.BTPaired {
+				s.Status = "READY"
+			}
+		}
+
 		fmt.Fprintf(&b, `<sourceItem source="%s"`, s.Source)
 
 		if s.SourceAccount != "" {
@@ -422,6 +431,13 @@ func (d *Device) postKey(w http.ResponseWriter, r *http.Request) {
 
 // play switches to content (caller holds d.mu).
 func (d *Device) play(c ContentItem) {
+	if c.Source != "STANDBY" {
+		d.state.Extras.Recents = append([]ContentItem{c}, d.state.Extras.Recents...)
+		if len(d.state.Extras.Recents) > 20 {
+			d.state.Extras.Recents = d.state.Extras.Recents[:20]
+		}
+	}
+
 	d.state.Standby = false
 	d.state.Playing = c
 	d.state.PlayStatus = "PLAY_STATE"
