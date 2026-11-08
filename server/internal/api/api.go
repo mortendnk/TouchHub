@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/media"
@@ -37,6 +38,7 @@ type LogEntry struct {
 type Server struct {
 	Store     *store.Store
 	Engine    *migrate.Engine
+	Scenes    *automation.Runner
 	Devices   *devices.Manager
 	Hub       *events.Hub
 	Radio     *media.RadioBrowser
@@ -96,6 +98,11 @@ func (s *Server) Mount(r chi.Router) {
 				r.Put("/presets/{slot}", s.storePreset)
 				r.Delete("/presets/{slot}", s.removePreset)
 				r.Post("/presets/{slot}/play", s.playPreset)
+				r.Post("/audio", s.setAudio)
+				r.Post("/tone", s.setTone)
+				r.Post("/levels", s.setLevels)
+				r.Post("/cec", s.setCEC)
+				r.Post("/hdmi", s.setHDMI)
 			})
 
 			r.Get("/radio/search", s.radioSearch)
@@ -114,10 +121,18 @@ func (s *Server) Mount(r chi.Router) {
 			r.Post("/groups/{id}/dissolve", s.dissolveGroup)
 			r.Post("/groups/{id}/volume", s.groupVolume)
 
+			r.Get("/scenes", s.listScenes)
+			r.Post("/scenes", s.createScene)
+			r.Post("/scenes/tv-mode", s.createTVScene)
+			r.Put("/scenes/{id}", s.updateScene)
+			r.Delete("/scenes/{id}", s.deleteScene)
+			r.Post("/scenes/{id}/run", s.runScene)
+
 			r.Post("/migration/scan", s.migrationScan)
 			r.Post("/migration/start", s.migrationStart)
 			r.Post("/migration/verify", s.migrationVerify)
 			r.Post("/migration/revert", s.migrationRevert)
+			r.Post("/migration/presets", s.migrationPresets)
 			r.Get("/migration/runs/{id}", s.migrationRun)
 			r.Get("/backups", s.listBackups)
 

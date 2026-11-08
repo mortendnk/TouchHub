@@ -141,6 +141,13 @@ var migrations = []string{
 		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		last_used  TIMESTAMP
 	);`,
+	// 3: scenes
+	`CREATE TABLE scenes (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		name       TEXT NOT NULL,
+		actions    TEXT NOT NULL DEFAULT '[]', -- JSON array of scene actions
+		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

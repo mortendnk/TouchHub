@@ -55,6 +55,50 @@ export interface Device {
   zone?: { role: "standalone" | "master" | "member"; master?: string; members?: { device_id: string; ip?: string }[] };
   telnet_reachable: boolean;
   ssh_open: boolean;
+  pro?: Pro;
+}
+
+export interface Range {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface Pro {
+  audio_mode?: string;
+  audio_modes?: string[];
+  av_sync_delay?: number;
+  bass?: Range;
+  treble?: Range;
+  center_level?: Range;
+  rear_level?: Range;
+  cec_mode?: string;
+  hdmi_assignment?: string;
+  rear_speakers?: boolean;
+  bass_module?: boolean;
+}
+
+export interface SceneAction {
+  device_id: string;
+  power?: boolean;
+  source?: string;
+  source_account?: string;
+  preset?: number;
+  station_id?: string;
+  volume?: number;
+  audio_mode?: string;
+}
+
+export interface Scene {
+  id: number;
+  name: string;
+  actions: SceneAction[];
+}
+
+export interface SceneResult {
+  ok: boolean;
+  steps: { device_id: string; name: string; ok: boolean; detail?: string }[];
 }
 
 export interface Station {

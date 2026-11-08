@@ -21,7 +21,7 @@ under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli
 | `device.state` | full device state (same as `GET /devices/{id}`) |
 | `device.online`, `device.offline`, `device.added` | none, `device_id` is set |
 | `stream.title` | `{station_id, title}` |
-| `groups.changed`, `stations.changed` | none, refetch the list |
+| `groups.changed`, `stations.changed`, `scenes.changed` | none, refetch the list |
 | `migration.finished` | `{status, run_id}` |
 
 ## Resources at a glance
@@ -31,8 +31,10 @@ under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli
 | Control | `POST /devices/{id}/{volume,bass,key,power,source,name,play}` | `volume`, `bass`, `key`, `power`, `source`, `rename`, `play` |
 | Presets | `GET /devices/{id}/presets`, `PUT/DELETE /devices/{id}/presets/{slot}`, `POST .../{slot}/play` | `preset list/set/clear/play` |
 | Radio | `GET /radio/search`, `GET/POST /stations`, `GET/PATCH/DELETE /stations/{id}`, `GET /stations/{id}/art` | `radio search`, `station ...` |
+| Soundbar | `POST /devices/{id}/{audio,tone,levels,cec,hdmi}` | `soundbar`, `audio`, `tone`, `levels`, `cec`, `hdmi` |
+| Scenes | `GET/POST /scenes`, `POST /scenes/tv-mode`, `PUT/DELETE /scenes/{id}`, `POST /scenes/{id}/run` (webhook) | `scene list/run/tv-mode/delete` |
 | Groups | `GET/POST /groups`, `PUT/DELETE /groups/{id}`, `POST /groups/{id}/{apply,dissolve,volume}` | `group ...` |
-| Migration | `POST /migration/{scan,start,verify,revert}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |
+| Migration | `POST /migration/{scan,start,verify,revert,presets}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |
 | System | `GET /system/health`, `GET /system/logs`, `POST /system/apikey/rotate`, `GET/POST/DELETE /apikeys` | `system ...` |
 
 On the server itself the CLI finds the local daemon and its admin key on its own (run it as the `touchhub` user).

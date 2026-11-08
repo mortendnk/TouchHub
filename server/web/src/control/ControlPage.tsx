@@ -4,9 +4,11 @@ import { sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
 import { Button, Empty } from "../ui";
 import { Groups } from "./Groups";
-import { NowPlaying } from "./NowPlaying";
+import { NowPlaying, sourceLabel } from "./NowPlaying";
 import { Presets } from "./Presets";
 import { Radio } from "./Radio";
+import { Scenes } from "./Scenes";
+import { Soundbar } from "./Soundbar";
 
 export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigate: (to: string) => void }) {
   const { t } = useT();
@@ -44,10 +46,12 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
         <div className="grid min-w-0 gap-4 xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             <NowPlaying device={current} />
+            <Soundbar device={current} />
             <Presets device={current} />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <Radio device={current} />
+            <Scenes />
             <Groups />
           </div>
         </div>
@@ -59,7 +63,13 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
 function DeviceChip({ d, active, onClick }: { d: Device; active: boolean; onClick: () => void }) {
   const { t } = useT();
   const np = d.now_playing;
-  const status = !d.online ? t("offline") : !np || np.standby ? t("standby") : np.station || np.item_name || np.source;
+  const status = !d.online
+    ? t("offline")
+    : !np || np.standby
+      ? t("standby")
+      : np.source === "PRODUCT"
+        ? sourceLabel("PRODUCT", np.source_account === "TV" ? "TV" : np.source_account, "")
+        : np.station || np.item_name || sourceLabel(np.source, undefined, t("internetRadio"));
   const zone = d.zone && d.zone.role !== "standalone";
   return (
     <button

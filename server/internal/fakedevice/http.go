@@ -83,6 +83,9 @@ func (d *Device) httpHandler() http.Handler {
 			return fmt.Sprintf(`<producthdmiassignmentcontrols hdmiinputselection_01="%s" />`, d.state.DSP.HDMIAssignment)
 		})
 		mux.HandleFunc("POST /productcechdmicontrol", d.postCEC)
+		mux.HandleFunc("POST /producthdmiassignmentcontrols", d.postHDMI)
+		mux.HandleFunc("POST /audioproducttonecontrols", d.postTone)
+		mux.HandleFunc("POST /audioproductlevelcontrols", d.postLevels)
 	}
 
 	if d.profile.SpeakerTTS {
@@ -753,4 +756,70 @@ func (d *Device) postSetMargeAccount(w http.ResponseWriter, r *http.Request) {
 	d.mu.Unlock()
 
 	d.okStatus(w, "/setMargeAccount")
+}
+
+func (d *Device) postHDMI(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		Sel string `xml:"hdmiinputselection_01,attr"`
+	}
+	if err := decode(r, &v); err != nil || !strings.HasPrefix(v.Sel, "HDMI_IN_BUTTON_") {
+		d.badRequest(w)
+		return
+	}
+
+	d.mu.Lock()
+	d.state.DSP.HDMIAssignment = v.Sel
+	d.mu.Unlock()
+
+	d.okStatus(w, "/producthdmiassignmentcontrols")
+}
+
+type xmlValue struct {
+	Value *int `xml:"value,attr"`
+}
+
+func (d *Device) postTone(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		Bass   *xmlValue `xml:"bass"`
+		Treble *xmlValue `xml:"treble"`
+	}
+	if err := decode(r, &v); err != nil {
+		d.badRequest(w)
+		return
+	}
+
+	d.mu.Lock()
+	if v.Bass != nil && v.Bass.Value != nil {
+		d.state.DSP.Bass = *v.Bass.Value
+	}
+
+	if v.Treble != nil && v.Treble.Value != nil {
+		d.state.DSP.Treble = *v.Treble.Value
+	}
+	d.mu.Unlock()
+
+	d.okStatus(w, "/audioproducttonecontrols")
+}
+
+func (d *Device) postLevels(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		Center *xmlValue `xml:"frontCenterSpeakerLevel"`
+		Rear   *xmlValue `xml:"rearSurroundSpeakersLevel"`
+	}
+	if err := decode(r, &v); err != nil {
+		d.badRequest(w)
+		return
+	}
+
+	d.mu.Lock()
+	if v.Center != nil && v.Center.Value != nil {
+		d.state.DSP.CenterLevel = *v.Center.Value
+	}
+
+	if v.Rear != nil && v.Rear.Value != nil {
+		d.state.DSP.RearLevel = *v.Rear.Value
+	}
+	d.mu.Unlock()
+
+	d.okStatus(w, "/audioproductlevelcontrols")
 }

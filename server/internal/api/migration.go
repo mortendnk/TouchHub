@@ -18,6 +18,10 @@ type MigrationRequest struct {
 	SSHPort    int                     `json:"ssh_port,omitempty"`
 	Options    *migrate.MigrateOptions `json:"options,omitempty"`
 	Revert     *migrate.RevertOptions  `json:"revert,omitempty"`
+	// For /migration/presets: backup to restore from (0 = latest
+	// pre-migration) and whether occupied slots are overwritten.
+	BackupID  int64 `json:"backup_id,omitempty"`
+	Overwrite bool  `json:"overwrite,omitempty"`
 }
 
 func (s *Server) parseMigration(w http.ResponseWriter, r *http.Request) (MigrationRequest, devices.Endpoint, bool) {
@@ -169,4 +173,23 @@ func (s *Server) listBackups(w http.ResponseWriter, r *http.Request) {
 
 func backupInfo(b store.Backup) BackupInfo {
 	return BackupInfo{ID: b.ID, DeviceID: b.DeviceID, Reason: b.Reason, Path: b.Path, CreatedAt: b.CreatedAt.UTC().Format("2006-01-02T15:04:05Z")}
+}
+
+func (s *Server) migrationPresets(w http.ResponseWriter, r *http.Request) {
+	req, ep, ok := s.parseMigration(w, r)
+	if !ok {
+		return
+	}
+
+	res, err := s.Engine.RestorePresets(r.Context(), ep, req.BackupID, req.Overwrite)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	if s.Devices != nil {
+		s.Devices.Refresh(res.DeviceID)
+	}
+
+	writeJSON(w, http.StatusOK, res)
 }

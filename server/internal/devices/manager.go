@@ -89,6 +89,7 @@ type State struct {
 	Bass       *BassState      `json:"bass,omitempty"`
 	Presets    []PresetSummary `json:"presets"`
 	Zone       *ZoneState      `json:"zone,omitempty"`
+	Pro        *ProState       `json:"pro,omitempty"` // soundbar settings (ST300 and similar)
 	Telnet     bool            `json:"telnet_reachable"`
 	SSH        bool            `json:"ssh_open"`
 }
@@ -489,9 +490,18 @@ func (m *Manager) refreshState(ctx context.Context, id string, md *managed) {
 	next := m.readLive(c, np)
 
 	md.mu.Lock()
+	profile := md.state.Profile
+	md.mu.Unlock()
+
+	next.Pro = ReadPro(ctx, ep, c, profile, m.timeout())
+
+	md.mu.Lock()
 	s := &md.state
 	s.Online, s.LastSeen = true, time.Now().UTC()
 	s.NowPlaying, s.Volume, s.Bass, s.Zone = next.NowPlaying, next.Volume, next.Bass, next.Zone
+	if next.Pro != nil {
+		s.Pro = next.Pro
+	}
 
 	if next.Presets != nil {
 		s.Presets = next.Presets

@@ -87,7 +87,7 @@ func newFixture(t *testing.T, cfg fakedevice.Config) *fixture {
 
 	eng := &Engine{
 		Store: st, BaseURL: hubBase, BackupDir: filepath.Join(dir, "backups"),
-		RebootGrace: 300 * time.Millisecond, PollInterval: 20 * time.Millisecond, RebootTimeout: 5 * time.Second,
+		RebootGrace: 300 * time.Millisecond, PollInterval: 20 * time.Millisecond, RebootTimeout: 5 * time.Second, PairSettle: 10 * time.Millisecond,
 		ProbeTimeout: 500 * time.Millisecond, PlayTimeout: 2 * time.Second,
 	}
 
@@ -288,5 +288,62 @@ func TestRewriteCfg(t *testing.T) {
 
 	if _, err := RewriteCfg(in, URLs{Marge: "http://a b", BMX: "x", SwUpdate: "x", Stats: "x"}); err == nil {
 		t.Fatal("invalid URL must fail")
+	}
+}
+
+// The real ST300 kept the Bose account ID through the reboot, then dropped
+// it and had no internet radio source. Migration must pair with TouchHub's
+// own account whenever the device reports any other ID.
+func TestMigrateReplacesForeignAccount(t *testing.T) {
+	f := newFixture(t, fakedevice.Config{Model: "ST300", DeviceID: "04A316000300"})
+	f.dev.Update(func(s *fakedevice.State) { s.AccountUUID = "1000001" })
+
+	res, err := f.eng.Migrate(context.Background(), f.ep, MigrateOptions{ImportPresets: true})
+	requireSuccess(t, res, err, MethodTelnet)
+
+	own, err := f.eng.accountID(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.dev.Snapshot().AccountUUID; got != own {
+		t.Fatalf("device account = %q, want TouchHub's %q", got, own)
+	}
+}
+
+// After pairing, the real ST300 loaded an empty preset list from the new
+// account. RestorePresets brings the presets of the pre-migration backup
+// back, with radio pointing at TouchHub.
+func TestRestorePresetsFromBackup(t *testing.T) {
+	f := newFixture(t, foreignST20())
+	withForeignPreset(f.dev)
+
+	res, err := f.eng.Migrate(context.Background(), f.ep, MigrateOptions{ImportPresets: true})
+	requireSuccess(t, res, err, MethodTelnet)
+
+	f.dev.Update(func(s *fakedevice.State) {
+		for i := range s.Presets {
+			s.Presets[i] = nil
+		}
+	})
+
+	out, err := f.eng.RestorePresets(context.Background(), f.ep, 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.BackupID != res.BackupID || len(out.Axes) != 1 || !out.Axes[0].OK {
+		t.Fatalf("restore = %+v", out)
+	}
+
+	p := f.dev.Snapshot().Presets[0]
+	if p == nil || !strings.HasPrefix(p.Content.Location, hubBase+"/core02/") {
+		t.Fatalf("preset 1 = %+v", p)
+	}
+
+	// A second run keeps what is there.
+	out, err = f.eng.RestorePresets(context.Background(), f.ep, 0, false)
+	if err != nil || !strings.Contains(out.Axes[0].Detail, "kept") {
+		t.Fatalf("second restore = %+v, %v", out, err)
 	}
 }

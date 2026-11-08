@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/cloudemu"
 	"github.com/mortendnk/touchhub/server/internal/config"
 	"github.com/mortendnk/touchhub/server/internal/devices"
@@ -157,7 +158,8 @@ func (a *App) Router() http.Handler {
 	})
 
 	(&api.Server{
-		Store: a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
+		Scenes: &automation.Runner{Devices: a.Devices, Store: a.Store, PublicURL: a.PublicURL, MaxVolume: a.Config.Safety.MaxVolume, Log: a.Log},
+		Store:  a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
 		MaxVolume: a.Config.Safety.MaxVolume, MaxVolumeStep: a.Config.Safety.MaxVolumeStep,

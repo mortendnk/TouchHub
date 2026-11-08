@@ -178,6 +178,35 @@ func migrateCommand() *cli.Command {
 				},
 			},
 			{
+				Name: "presets", Usage: "restore presets from a backup, radio re-pointed at TouchHub", ArgsUsage: "<host>",
+				Flags: append(serverFlags(),
+					&cli.Int64Flag{Name: "backup-id", Usage: "backup to restore (default: latest pre-migration)"},
+					&cli.BoolFlag{Name: "overwrite", Usage: "also replace presets that are set"},
+				),
+				Action: func(c *cli.Context) error {
+					req := remoteRequest(c)
+					req.BackupID, req.Overwrite = c.Int64("backup-id"), c.Bool("overwrite")
+
+					v, err := withEngine(c, "/migration/presets", req, &migrate.PresetRestoreResult{},
+						func(a *app.App, ep devices.Endpoint) (any, error) {
+							return a.Engine.RestorePresets(c.Context, ep, req.BackupID, req.Overwrite)
+						})
+					if err != nil {
+						return err
+					}
+
+					res := v.(*migrate.PresetRestoreResult)
+					if c.Bool("json") {
+						return writeJSON(c.App.Writer, res)
+					}
+
+					fmt.Fprintf(c.App.Writer, "Backup #%d\n", res.BackupID)
+					printAxes(c.App.Writer, res.Axes)
+
+					return nil
+				},
+			},
+			{
 				Name: "verify", Usage: "check a migrated device", ArgsUsage: "<host>", Flags: serverFlags(),
 				Action: func(c *cli.Context) error {
 					var axes []migrate.Axis

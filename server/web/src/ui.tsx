@@ -85,6 +85,7 @@ export function Slider({
   value,
   min = 0,
   max = 100,
+  step = 1,
   onCommit,
   label,
   disabled,
@@ -92,6 +93,7 @@ export function Slider({
   value: number;
   min?: number;
   max?: number;
+  step?: number;
   onCommit: (v: number) => void;
   label: string;
   disabled?: boolean;
@@ -105,7 +107,10 @@ export function Slider({
     if (!drag.current) setV(value);
   }, [value]);
 
-  const clampV = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
+  const clampV = (n: number) => {
+    const s = Math.max(1, step);
+    return Math.min(max, Math.max(min, min + Math.round((n - min) / s) * s));
+  };
   const pct = max === min ? 0 : ((v - min) / (max - min)) * 100;
 
   const commitSoon = (n: number) => {
@@ -137,10 +142,11 @@ export function Slider({
 
   const onKey = (e: React.KeyboardEvent) => {
     const steps: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 };
-    const step = steps[e.key];
-    if (step === undefined || disabled) return;
+    const stepSize = step;
+    const dir = steps[e.key];
+    if (dir === undefined || disabled) return;
     e.preventDefault();
-    const n = clampV(v + step);
+    const n = clampV(v + dir * Math.max(1, stepSize));
     setV(n);
     commitSoon(n);
   };

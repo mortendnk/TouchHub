@@ -53,6 +53,10 @@ type Engine struct {
 	RebootTimeout time.Duration // max wait for the device to come back (default 3m)
 	PollInterval  time.Duration // default 3s
 	PlayTimeout   time.Duration // radio check (default 20s)
+	// PairSettle is the wait after pairing before presets are written: a
+	// freshly paired speaker loads the account's presets from the cloud and
+	// would overwrite anything stored earlier (default 8s).
+	PairSettle time.Duration
 }
 
 func (e *Engine) defaults() {
@@ -78,6 +82,10 @@ func (e *Engine) defaults() {
 
 	if e.PlayTimeout == 0 {
 		e.PlayTimeout = 20 * time.Second
+	}
+
+	if e.PairSettle == 0 {
+		e.PairSettle = 8 * time.Second
 	}
 
 	if e.Log == nil {
@@ -505,13 +513,28 @@ func (e *Engine) verify(ctx context.Context, ep devices.Endpoint, stations map[i
 	state := devices.ClassifyMarge(info.MargeURL, e.BaseURL)
 	axes = append(axes, Axis{Name: "urls", OK: state == devices.MargeTouchHub, Detail: info.MargeURL})
 
-	// Pairing: a device needs an account ID or marge requests go nowhere.
-	pair := Axis{Name: "pairing", OK: info.MargeAccountUUID != "", Detail: info.MargeAccountUUID}
+	// Pairing: the device needs TouchHub's account ID. A leftover ID from
+	// Bose or a community server is not enough: the speaker asks TouchHub
+	// for that account, gets nothing, drops the ID and then lacks the cloud
+	// sources such as LOCAL_INTERNET_RADIO (seen on the real ST300).
+	own, aerr := e.accountID(ctx)
+	if aerr != nil {
+		return append(axes, Axis{Name: "pairing", Detail: aerr.Error()}), 0
+	}
+
+	pair := Axis{Name: "pairing", OK: info.MargeAccountUUID == own, Detail: info.MargeAccountUUID}
 	if !pair.OK {
+		if info.MargeAccountUUID != "" {
+			fmt.Fprintf(log, "device has foreign account %s, pairing with %s\n", info.MargeAccountUUID, own)
+		}
+
 		id, perr := e.pair(ctx, ep, log)
 		pair.OK, pair.Detail = perr == nil, id
 		if perr != nil {
 			pair.Detail = perr.Error()
+		} else {
+			fmt.Fprintf(log, "waiting %s for the speaker to sync the new account\n", e.PairSettle)
+			sleepCtx(ctx, e.PairSettle)
 		}
 	}
 
@@ -886,4 +909,82 @@ func (e *Engine) testStation(ctx context.Context) (store.Station, error) {
 	}
 
 	return e.Store.UpsertStation(ctx, store.Station{Name: "TouchHub Test", StreamURL: url, Source: "test"})
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+}
+
+// PresetRestoreResult lists what RestorePresets wrote.
+type PresetRestoreResult struct {
+	DeviceID string `json:"device_id"`
+	BackupID int64  `json:"backup_id"`
+	Axes     []Axis `json:"axes"` // one entry per slot of the backup
+}
+
+// RestorePresets writes the presets of a backup back to a migrated device,
+// with radio stations re-pointed at TouchHub (never at the old cloud).
+// Only empty slots are filled unless overwrite is set. backupID 0 means the
+// latest pre-migration backup.
+func (e *Engine) RestorePresets(ctx context.Context, ep devices.Endpoint, backupID int64, overwrite bool) (*PresetRestoreResult, error) {
+	e.defaults()
+
+	c := ep.Client(e.HTTPTimeout)
+
+	info, err := c.GetDeviceInfo()
+	if err != nil {
+		return nil, fmt.Errorf("read /info: %w", err)
+	}
+
+	if backupID == 0 {
+		if backupID, err = e.latestBackup(ctx, info.DeviceID, "pre-migration"); err != nil {
+			return nil, err
+		}
+	}
+
+	snap, err := LoadSnapshot(ctx, e.Store, backupID)
+	if err != nil {
+		return nil, err
+	}
+
+	if snap.DeviceID != info.DeviceID || snap.Report == nil {
+		return nil, fmt.Errorf("backup %d belongs to %s, not to %s", backupID, snap.DeviceID, info.DeviceID)
+	}
+
+	current, err := c.GetPresets()
+	if err != nil {
+		return nil, err
+	}
+
+	var log strings.Builder
+
+	stations := e.importStations(ctx, snap.Report.Presets, &log)
+	res := &PresetRestoreResult{DeviceID: info.DeviceID, BackupID: backupID}
+
+	for _, p := range snap.Report.Presets {
+		a := Axis{Name: fmt.Sprintf("preset %d", p.Slot), Detail: p.Name}
+
+		switch {
+		case hasSlot(current, p.Slot) && !overwrite:
+			a.OK, a.Detail = true, p.Name+": slot not empty, kept"
+		default:
+			item := &models.ContentItem{Source: p.Source, Type: p.Type, Location: p.Location, ItemName: p.Name, IsPresetable: true}
+			if st, ok := stations[p.Slot]; ok {
+				item = media.StationContentItem(e.BaseURL, st)
+			}
+
+			if err := c.StorePreset(p.Slot, item); err != nil {
+				a.Detail = p.Name + ": " + err.Error()
+			} else {
+				a.OK = true
+			}
+		}
+
+		res.Axes = append(res.Axes, a)
+	}
+
+	return res, nil
 }

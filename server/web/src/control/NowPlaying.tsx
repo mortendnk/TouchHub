@@ -20,7 +20,11 @@ export function NowPlaying({ device }: { device: Device }) {
   const standby = !np || np.standby;
   const playing = np?.status === "PLAY_STATE" || np?.status === "BUFFERING_STATE";
 
-  const title = standby ? t("standby") : np?.station || np?.item_name || np?.track || np?.source || t("nothingPlaying");
+  const title = standby
+    ? t("standby")
+    : np?.source === "PRODUCT"
+      ? sourceLabel("PRODUCT", np.source_account === "TV" ? "TV" : np.source_account?.replace("_", " "), "")
+      : np?.station || np?.item_name || np?.track || (np?.source ? sourceLabel(np.source, undefined, t("internetRadio")) : t("nothingPlaying"));
   const subtitle = standby
     ? device.type
     : np?.stream_title || [np?.artist, np?.track !== title ? np?.track : ""].filter(Boolean).join(" · ") || sourceLabel(np?.source ?? "", undefined, t("internetRadio"));
@@ -133,7 +137,7 @@ export function NowPlaying({ device }: { device: Device }) {
   );
 }
 
-function sourceLabel(source: string, label: string | undefined, radio: string) {
+export function sourceLabel(source: string, label: string | undefined, radio: string) {
   if (source === "PRODUCT") return label || "TV";
   if (source === "BLUETOOTH") return "Bluetooth";
   if (source === "LOCAL_INTERNET_RADIO" || source === "TUNEIN") return radio;

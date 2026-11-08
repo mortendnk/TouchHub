@@ -51,6 +51,6 @@ func newApp(out io.Writer) *cli.App {
 			firmwareCommand(),
 			backupCommand(),
 			apikeyCommand(),
-		}, controlCommands()...),
+		}, append(controlCommands(), proCommands()...)...),
 	}
 }

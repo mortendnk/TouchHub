@@ -29,6 +29,8 @@ tags:
   - name: presets
   - name: stations
   - name: groups
+  - name: pro
+  - name: scenes
   - name: migration
   - name: system
 
@@ -377,6 +379,102 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Device" }
 
+  /devices/{id}/audio:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [pro]
+      summary: Audio mode (dialog mode) and AV sync delay of a soundbar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                audio_mode: { type: string, examples: [AUDIO_MODE_DIALOG], description: one of pro.audio_modes }
+                av_sync_delay: { type: integer, minimum: 0, maximum: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/tone:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [pro]
+      summary: Bass and treble of products with tone controls (snapped to the step of the device)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bass: { type: integer }
+                treble: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/levels:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [pro]
+      summary: Center and rear speaker levels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                center: { type: integer }
+                rear: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/cec:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [pro]
+      summary: HDMI-CEC mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, examples: [CEC_MODE_ON, CEC_MODE_OFF, CEC_MODE_ALTERNATE] }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/{id}/hdmi:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [pro]
+      summary: HDMI input assignment of the input button on the remote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignment]
+              properties:
+                assignment: { type: string, examples: [HDMI_IN_BUTTON_NONE] }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
   /radio/search:
     get:
       tags: [stations]
@@ -546,6 +644,89 @@ paths:
         "200": { $ref: "#/components/responses/Group" }
         "502": { $ref: "#/components/responses/Error" }
 
+  /scenes:
+    get:
+      tags: [scenes]
+      summary: Stored scenes
+      responses:
+        "200":
+          description: Scenes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Scene" }
+    post:
+      tags: [scenes]
+      summary: Create a scene
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Scene" }
+      responses:
+        "201": { $ref: "#/components/responses/Scene" }
+        "400": { $ref: "#/components/responses/Error" }
+  /scenes/tv-mode:
+    post:
+      tags: [scenes]
+      summary: Create the TV-Modus scene (TV speakers on TV with dialog mode, all others standby)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, default: TV-Modus }
+      responses:
+        "201": { $ref: "#/components/responses/Scene" }
+        "400": { $ref: "#/components/responses/Error" }
+  /scenes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [scenes]
+      summary: Change a scene
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Scene" }
+      responses:
+        "200": { $ref: "#/components/responses/Scene" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [scenes]
+      summary: Delete a scene
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+  /scenes/{id}/run:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [scenes]
+      summary: Run a scene (also usable as webhook with an API key)
+      responses:
+        "200":
+          description: One step per action
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  scene: { $ref: "#/components/schemas/Scene" }
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        device_id: { type: string }
+                        name: { type: string }
+                        ok: { type: boolean }
+                        detail: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+
   /migration/scan:
     post:
       tags: [migration]
@@ -588,6 +769,36 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/MigrationResult" }
         "400": { $ref: "#/components/responses/Error" }
+  /migration/presets:
+    post:
+      tags: [migration]
+      summary: Restore the presets of a backup, with radio re-pointed at TouchHub
+      description: Fills empty slots only, unless `overwrite` is true. `backup_id` 0 means the latest pre-migration backup.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host]
+              properties:
+                host: { type: string }
+                backup_id: { type: integer }
+                overwrite: { type: boolean }
+      responses:
+        "200":
+          description: One result per preset of the backup
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_id: { type: string }
+                  backup_id: { type: integer }
+                  axes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Axis" }
+        "404": { $ref: "#/components/responses/Error" }
   /migration/runs/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
@@ -783,6 +994,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Group" }
+    Scene:
+      description: Scene
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Scene" }
     MigrationResult:
       description: Migration or revert result
       content:
@@ -872,6 +1088,7 @@ components:
                   ip: { type: string }
         telnet_reachable: { type: boolean }
         ssh_open: { type: boolean }
+        pro: { $ref: "#/components/schemas/Pro" }
     NowPlaying:
       type: object
       properties:
@@ -956,6 +1173,49 @@ components:
             id: { type: integer }
             active: { type: boolean }
             formed: { type: boolean }
+    Scene:
+      type: object
+      required: [name, actions]
+      properties:
+        id: { type: integer, readOnly: true }
+        name: { type: string }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [device_id]
+            properties:
+              device_id: { type: string }
+              power: { type: boolean, description: false sends the device to standby and skips the rest }
+              source: { type: string, examples: [PRODUCT] }
+              source_account: { type: string, examples: [TV] }
+              preset: { type: integer, minimum: 1, maximum: 6 }
+              station_id: { type: string }
+              volume: { type: integer, minimum: 0, maximum: 100 }
+              audio_mode: { type: string, examples: [AUDIO_MODE_DIALOG] }
+    Pro:
+      type: object
+      description: Soundbar settings, only for devices that offer them
+      properties:
+        audio_mode: { type: string }
+        audio_modes: { type: array, items: { type: string } }
+        av_sync_delay: { type: integer }
+        bass: { $ref: "#/components/schemas/Range" }
+        treble: { $ref: "#/components/schemas/Range" }
+        center_level: { $ref: "#/components/schemas/Range" }
+        rear_level: { $ref: "#/components/schemas/Range" }
+        cec_mode: { type: string }
+        hdmi_assignment: { type: string }
+        rear_speakers: { type: boolean }
+        bass_module: { type: boolean }
+        rebroadcast_mode: { type: string }
+    Range:
+      type: object
+      properties:
+        value: { type: integer }
+        min: { type: integer }
+        max: { type: integer }
+        step: { type: integer }
     ScanResult:
       type: object
       properties:

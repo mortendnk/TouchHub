@@ -19,6 +19,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/fakedevice"
@@ -75,7 +76,8 @@ func newEnv(t *testing.T) *env {
 
 	r := chi.NewRouter()
 	(&api.Server{
-		Store: st, Devices: mgr, Hub: hub, Radio: &media.RadioBrowser{BaseURL: rb.URL},
+		Scenes: &automation.Runner{Devices: mgr, Store: st, PublicURL: "http://hub.test:8000", WakeDelay: time.Millisecond},
+		Store:  st, Devices: mgr, Hub: hub, Radio: &media.RadioBrowser{BaseURL: rb.URL},
 		Streams: &media.StreamProxy{Store: st, Titles: &media.TitleBoard{}}, PublicURL: "http://hub.test:8000", Version: "test",
 		MaxVolume: 80, MaxVolumeStep: 20,
 	}).Mount(r)

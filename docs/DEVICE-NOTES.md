@@ -27,5 +27,11 @@ Observations from the real devices on the reference network (192.168.178.0/24). 
 - Tone controls bass/treble range -100..100 step 25; level controls center/rear range -100..100 step 10.
 - `/bassCapabilities` says `bassAvailable=false`, but `GET /bass` still answers.
 
+### After migration (2026-11-08)
+- Migrated via telnet (run #2, backup #2). Right after the reboot `/info` still listed the Bose account `1000001`; a little later the field was empty and the source list lacked `LOCAL_INTERNET_RADIO` (see D26). After pairing with TouchHub's account `1000002` the sources `LOCAL_INTERNET_RADIO`, `RADIO_BROWSER`, `TUNEIN` and `ALEXA` appeared as READY, but the preset list was empty (loaded from the account). Presets were restored from backup #2; preset 1 played after 3 s of buffering.
+- Soundbar endpoints: `/audiodspcontrols` (modes NORMAL and DIALOG, delay 0), `/audioproducttonecontrols` (bass 25, treble 0, -100..100 step 25), `/audioproductlevelcontrols` (center 30, rear 0, step 10), `/productcechdmicontrol` (`CEC_MODE_ALTERNATE`), `/producthdmiassignmentcontrols` (`HDMI_IN_BUTTON_NONE`), `/audiospeakerattributeandsetting` (no rear speakers, subwoofer listed but not available), `/rebroadcastlatencymode` (`SYNC_TO_ROOM`). `/bassCapabilities` reports no bass; `/zone` answers 404 while standalone.
+
+- Soundbar settings verified on the real device through TouchHub (2026-11-08, in standby): dialog mode on/off, AV sync 10/0, bass 50/25, treble 25/0, center 40/30, each read back and restored. CEC and HDMI were only written with their current values (changing CEC can switch the TV on). The TV-Modus scene on the real device is left for the acceptance test in daytime.
+
 ## Discovery on this LAN
 SSDP finds both devices, mDNS finds none, the /24 subnet scan finds both.

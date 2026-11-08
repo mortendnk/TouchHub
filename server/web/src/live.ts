@@ -9,9 +9,10 @@ interface Snapshot {
   groupsRev: number;
   stationsRev: number;
   migrationsRev: number;
+  scenesRev: number;
 }
 
-let snap: Snapshot = { devices: {}, connected: false, groupsRev: 0, stationsRev: 0, migrationsRev: 0 };
+let snap: Snapshot = { devices: {}, connected: false, groupsRev: 0, stationsRev: 0, migrationsRev: 0, scenesRev: 0 };
 const listeners = new Set<() => void>();
 
 function set(next: Partial<Snapshot>) {
@@ -66,6 +67,9 @@ function open() {
           break;
         case "stations.changed":
           set({ stationsRev: snap.stationsRev + 1 });
+          break;
+        case "scenes.changed":
+          set({ scenesRev: snap.scenesRev + 1 });
           break;
         case "migration.finished":
           set({ migrationsRev: snap.migrationsRev + 1 });

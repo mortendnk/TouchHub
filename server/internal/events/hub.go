@@ -16,6 +16,7 @@ const (
 	TypeDeviceAdded   = "device.added"
 	TypeStreamTitle   = "stream.title" // ICY title of a station changed
 	TypeGroups        = "groups.changed"
+	TypeScenes        = "scenes.changed"
 	TypeStations      = "stations.changed"
 	TypeMigration     = "migration.finished"
 )

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Phase 4: ST300 migration and soundbar features
+- Real ST300 migrated (telnet, backup #2), internet radio plays through TouchHub.
+- Migration pairs with TouchHub's own account even if the speaker still reports a foreign one, then waits for the account sync before writing presets. New `migrate presets` / `POST /migration/presets` restores the presets of a backup re-pointed at TouchHub.
+- Soundbar settings for the ST300: dialog mode, AV sync, bass/treble, center/rear levels, HDMI-CEC mode, HDMI button assignment (API, CLI, web UI card), each change read back from the device.
+- Scenes with per-device actions, "TV-Modus" template (TV speaker on TV with dialog mode, others standby), run from the web UI, CLI or as webhook.
+
 ### Phase 3: Media, presets, zones, API v1, web UI
 - Device manager: one gabbo WebSocket per speaker as change trigger, normalized live state, polling fallback, discovery every 60 s with IP change detection (configurable under `discovery`).
 - API v1: device control (volume, bass, keys, power, source, name), hardware presets, play station, radio-browser search, stations (app presets, favorites, custom streams, cached logos), multiroom groups (persistent, auto re-forming), backups, health, logs, per-client API keys, admin password login, `/api/v1/events` WebSocket. OpenAPI 3.1 at `/api/v1/openapi.yaml`, checked against the router by a test.

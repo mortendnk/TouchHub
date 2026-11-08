@@ -105,6 +105,7 @@ func TestRemoteMigrateViaAPI(t *testing.T) {
 
 	a.Engine.RebootGrace = 300 * time.Millisecond
 	a.Engine.PollInterval = 20 * time.Millisecond
+	a.Engine.PairSettle = 10 * time.Millisecond
 
 	key, err := api.EnsureAPIKey(context.Background(), a.Store)
 	if err != nil {
