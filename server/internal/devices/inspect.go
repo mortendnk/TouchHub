@@ -9,7 +9,7 @@ import (
 
 	"github.com/gesellix/bose-soundtouch/pkg/models"
 
-	"github.com/mdegn/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/media"
 )
 
 // SourceStatus is one entry of /sources, flattened for display.
@@ -28,6 +28,8 @@ type PresetSummary struct {
 	Name     string                 `json:"name"`
 	Location string                 `json:"location,omitempty"`
 	Station  *media.ResolvedStation `json:"station,omitempty"`
+	// StationID is set when the preset plays a TouchHub station.
+	StationID string `json:"station_id,omitempty"`
 }
 
 // Report is the read-only inspection result of one device.
@@ -260,6 +262,8 @@ func summarizePresets(p *models.Presets) []PresetSummary {
 			if st.Name != "" {
 				s.Name = st.Name
 			}
+
+			s.StationID, _ = media.StationIDFromStream(st.StreamURL)
 		}
 
 		out = append(out, s)

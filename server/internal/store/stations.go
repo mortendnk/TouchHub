@@ -122,3 +122,32 @@ func (s *Store) SetFavorite(ctx context.Context, id string, fav bool) error {
 
 	return nil
 }
+
+// RenameStation changes a station's display name.
+func (s *Store) RenameStation(ctx context.Context, id, name string) error {
+	res, err := s.DB.ExecContext(ctx, "UPDATE stations SET name = ? WHERE id = ?", name, id)
+	if err != nil {
+		return err
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+// DeleteStation removes a station. Presets on speakers that still point at
+// it stop working, so callers should warn first.
+func (s *Store) DeleteStation(ctx context.Context, id string) error {
+	res, err := s.DB.ExecContext(ctx, "DELETE FROM stations WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}

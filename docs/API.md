@@ -1,0 +1,46 @@
+# TouchHub API v1
+
+The authoritative description is the OpenAPI 3.1 document
+[`server/internal/api/openapi.yaml`](../server/internal/api/openapi.yaml). A running server serves it at
+`http://<server>:8000/api/v1/openapi.yaml`; load it into any OpenAPI viewer (Swagger UI, Redoc).
+
+## Authentication
+Send one of:
+- `X-API-Key: <key>`
+- `Authorization: Bearer <key>`
+- the `th_session` cookie of the web UI
+
+The admin key is created on first start (`touchhub-cli apikey` on the server shows it). Create a key per client
+under *Verwalten > API-Schlüssel*, with `POST /api/v1/apikeys` or `touchhub-cli system key-create <name>`.
+
+## Live events
+`GET /api/v1/events` upgrades to a WebSocket. The server first sends one `device.state` event per device, then:
+
+| Type | Data |
+|---|---|
+| `device.state` | full device state (same as `GET /devices/{id}`) |
+| `device.online`, `device.offline`, `device.added` | none, `device_id` is set |
+| `stream.title` | `{station_id, title}` |
+| `groups.changed`, `stations.changed` | none, refetch the list |
+| `migration.finished` | `{status, run_id}` |
+
+## Resources at a glance
+| Area | Endpoints | CLI |
+|---|---|---|
+| Devices | `GET/POST /devices`, `POST /devices/discover`, `GET/DELETE /devices/{id}`, `POST /devices/{id}/refresh` | `devices`, `devices add/discover/remove` |
+| Control | `POST /devices/{id}/{volume,bass,key,power,source,name,play}` | `volume`, `bass`, `key`, `power`, `source`, `rename`, `play` |
+| Presets | `GET /devices/{id}/presets`, `PUT/DELETE /devices/{id}/presets/{slot}`, `POST .../{slot}/play` | `preset list/set/clear/play` |
+| Radio | `GET /radio/search`, `GET/POST /stations`, `GET/PATCH/DELETE /stations/{id}`, `GET /stations/{id}/art` | `radio search`, `station ...` |
+| Groups | `GET/POST /groups`, `PUT/DELETE /groups/{id}`, `POST /groups/{id}/{apply,dissolve,volume}` | `group ...` |
+| Migration | `POST /migration/{scan,start,verify,revert}`, `GET /migration/runs/{id}`, `GET /backups` | `migrate ...`, `backup list` |
+| System | `GET /system/health`, `GET /system/logs`, `POST /system/apikey/rotate`, `GET/POST/DELETE /apikeys` | `system ...` |
+
+On the server itself the CLI finds the local daemon and its admin key on its own (run it as the `touchhub` user).
+From another machine pass `--api http://<server>:8000 --api-key <key>`.
+
+## Example
+```bash
+KEY=th_...
+curl -H "X-API-Key: $KEY" http://192.168.178.109:8000/api/v1/devices
+curl -H "X-API-Key: $KEY" -X POST -d '{"level":25}' http://192.168.178.109:8000/api/v1/devices/F45EAB000020/volume
+```

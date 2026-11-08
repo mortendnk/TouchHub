@@ -1,89 +1,139 @@
-// Package api is the public JSON API under /api/v1. Write access requires
-// the API key (header X-API-Key or "Authorization: Bearer <key>"); the key
-// is generated on first start and stored in the settings table.
+// Package api is the public JSON API under /api/v1. Every route except the
+// OpenAPI document and the login flow needs either an API key (header
+// X-API-Key or "Authorization: Bearer <key>") or a web UI session cookie.
 package api
 
 import (
-	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
+	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/migrate"
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/events"
+	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
-// SettingAPIKey is the settings key holding the API key.
-const SettingAPIKey = "api.key"
+// LogSource returns recent log lines for /system/logs.
+type LogSource interface {
+	Recent(n int) []LogEntry
+}
 
-// EnsureAPIKey returns the API key, creating it on first use.
-func EnsureAPIKey(ctx context.Context, st *store.Store) (string, error) {
-	if k, err := st.GetSetting(ctx, SettingAPIKey); err == nil && k != "" {
-		return k, nil
-	}
-
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-
-	k := "th_" + hex.EncodeToString(b)
-
-	return k, st.SetSetting(ctx, SettingAPIKey, k)
+// LogEntry is one log record.
+type LogEntry struct {
+	Time    time.Time         `json:"time"`
+	Level   string            `json:"level"`
+	Message string            `json:"message"`
+	Attrs   map[string]string `json:"attrs,omitempty"`
 }
 
 // Server serves /api/v1.
 type Server struct {
-	Store  *store.Store
-	Engine *migrate.Engine
-	Log    *slog.Logger
+	Store     *store.Store
+	Engine    *migrate.Engine
+	Devices   *devices.Manager
+	Hub       *events.Hub
+	Radio     *media.RadioBrowser
+	Streams   *media.StreamProxy
+	PublicURL string
+	ArtDir    string // cache for station logos
+	Logs      LogSource
+	Version   string
+	Started   time.Time
+	Log       *slog.Logger
+	// MaxVolume caps every volume set through the API (0 means 100).
+	MaxVolume int
+	// MaxVolumeStep limits how far one request may raise the volume (0 = no limit).
+	MaxVolumeStep int
+}
+
+func (s *Server) logger() *slog.Logger {
+	if s.Log == nil {
+		return slog.Default()
+	}
+
+	return s.Log
 }
 
 // Mount registers the routes.
 func (s *Server) Mount(r chi.Router) {
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Use(s.auth)
-		r.Get("/devices", s.listDevices)
-		r.Post("/migration/scan", s.migrationScan)
-		r.Post("/migration/start", s.migrationStart)
-		r.Post("/migration/verify", s.migrationVerify)
-		r.Post("/migration/revert", s.migrationRevert)
-		r.Get("/migration/runs/{id}", s.migrationRun)
-	})
-}
+		// Public: the API description and the login flow.
+		r.Get("/openapi.yaml", s.openAPI)
+		r.Get("/auth/status", s.authStatus)
+		r.Post("/auth/setup", s.authSetup)
+		r.Post("/auth/login", s.authLogin)
+		r.Post("/auth/logout", s.authLogout)
 
-func (s *Server) auth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key, err := EnsureAPIKey(r.Context(), s.Store)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
-		}
+		r.Group(func(r chi.Router) {
+			r.Use(s.auth)
 
-		got := r.Header.Get("X-API-Key")
-		if got == "" {
-			got = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		}
+			r.Post("/auth/password", s.authChangePassword)
 
-		if subtle.ConstantTimeCompare([]byte(got), []byte(key)) != 1 {
-			writeError(w, http.StatusUnauthorized, errors.New("missing or wrong API key"))
-			return
-		}
+			r.Get("/events", s.events)
 
-		next.ServeHTTP(w, r)
+			r.Get("/devices", s.listDevices)
+			r.Post("/devices", s.addDevice)
+			r.Post("/devices/discover", s.discoverDevices)
+			r.Route("/devices/{id}", func(r chi.Router) {
+				r.Get("/", s.getDevice)
+				r.Delete("/", s.deleteDevice)
+				r.Post("/refresh", s.refreshDevice)
+				r.Post("/volume", s.setVolume)
+				r.Post("/bass", s.setBass)
+				r.Post("/key", s.sendKey)
+				r.Post("/power", s.setPower)
+				r.Post("/source", s.selectSource)
+				r.Post("/name", s.setName)
+				r.Post("/play", s.playStation)
+				r.Get("/presets", s.listPresets)
+				r.Put("/presets/{slot}", s.storePreset)
+				r.Delete("/presets/{slot}", s.removePreset)
+				r.Post("/presets/{slot}/play", s.playPreset)
+			})
+
+			r.Get("/radio/search", s.radioSearch)
+			r.Get("/stations", s.listStations)
+			r.Post("/stations", s.saveStation)
+			r.Get("/stations/{id}", s.getStation)
+			r.Patch("/stations/{id}", s.updateStation)
+			r.Delete("/stations/{id}", s.deleteStation)
+			r.Get("/stations/{id}/art", s.stationArt)
+
+			r.Get("/groups", s.listGroups)
+			r.Post("/groups", s.createGroup)
+			r.Put("/groups/{id}", s.updateGroup)
+			r.Delete("/groups/{id}", s.deleteGroup)
+			r.Post("/groups/{id}/apply", s.applyGroup)
+			r.Post("/groups/{id}/dissolve", s.dissolveGroup)
+			r.Post("/groups/{id}/volume", s.groupVolume)
+
+			r.Post("/migration/scan", s.migrationScan)
+			r.Post("/migration/start", s.migrationStart)
+			r.Post("/migration/verify", s.migrationVerify)
+			r.Post("/migration/revert", s.migrationRevert)
+			r.Get("/migration/runs/{id}", s.migrationRun)
+			r.Get("/backups", s.listBackups)
+
+			r.Get("/system/health", s.systemHealth)
+			r.Get("/system/logs", s.systemLogs)
+			r.Post("/system/apikey/rotate", s.rotateAdminKey)
+			r.Get("/apikeys", s.listAPIKeys)
+			r.Post("/apikeys", s.createAPIKey)
+			r.Delete("/apikeys/{id}", s.deleteAPIKey)
+		})
 	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
@@ -92,132 +142,31 @@ func writeError(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, map[string]string{"error": err.Error()})
 }
 
-func (s *Server) listDevices(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListDevices(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, list)
-}
-
-// MigrationRequest is the body of the migration endpoints.
-type MigrationRequest struct {
-	Host       string                  `json:"host"`
-	TelnetPort int                     `json:"telnet_port,omitempty"`
-	SSHPort    int                     `json:"ssh_port,omitempty"`
-	Options    *migrate.MigrateOptions `json:"options,omitempty"`
-	Revert     *migrate.RevertOptions  `json:"revert,omitempty"`
-}
-
-func (s *Server) parse(w http.ResponseWriter, r *http.Request) (MigrationRequest, devices.Endpoint, bool) {
-	var req MigrationRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return req, devices.Endpoint{}, false
-	}
-
-	ep, err := devices.ParseEndpoint(req.Host)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return req, ep, false
-	}
-
-	if req.TelnetPort > 0 {
-		ep.TelnetPort = req.TelnetPort
-	}
-
-	if req.SSHPort > 0 {
-		ep.SSHPort = req.SSHPort
-	}
-
-	return req, ep, true
-}
-
-func (s *Server) migrationScan(w http.ResponseWriter, r *http.Request) {
-	_, ep, ok := s.parse(w, r)
-	if !ok {
-		return
-	}
-
-	res, err := s.Engine.Scan(r.Context(), ep)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (s *Server) migrationStart(w http.ResponseWriter, r *http.Request) {
-	req, ep, ok := s.parse(w, r)
-	if !ok {
-		return
-	}
-
-	opts := migrate.DefaultMigrateOptions()
-	if req.Options != nil {
-		opts = *req.Options
-	}
-
-	// A migration must not be cut short because the client went away.
-	res, err := s.Engine.Migrate(context.WithoutCancel(r.Context()), ep, opts)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (s *Server) migrationVerify(w http.ResponseWriter, r *http.Request) {
-	_, ep, ok := s.parse(w, r)
-	if !ok {
-		return
-	}
-
-	writeJSON(w, http.StatusOK, s.Engine.Verify(r.Context(), ep))
-}
-
-func (s *Server) migrationRevert(w http.ResponseWriter, r *http.Request) {
-	req, ep, ok := s.parse(w, r)
-	if !ok {
-		return
-	}
-
-	if req.Revert == nil {
-		writeError(w, http.StatusBadRequest, errors.New("revert options required"))
-		return
-	}
-
-	res, err := s.Engine.Revert(context.WithoutCancel(r.Context()), ep, *req.Revert)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err)
-		return
-	}
-
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (s *Server) migrationRun(w http.ResponseWriter, r *http.Request) {
-	var id int64
-	if err := json.Unmarshal([]byte(chi.URLParam(r, "id")), &id); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
-	}
-
-	run, err := s.Store.GetRun(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) {
+// writeErr maps known errors to status codes.
+func writeErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, devices.ErrUnknownDevice):
 		writeError(w, http.StatusNotFound, err)
-		return
+	case errors.Is(err, errBadRequest):
+		writeError(w, http.StatusBadRequest, err)
+	default:
+		writeError(w, http.StatusBadGateway, err)
 	}
-
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write([]byte(run.Result))
 }
+
+var errBadRequest = errors.New("bad request")
+
+func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return false
+	}
+
+	return true
+}
+
+func intParam(r *http.Request, name string) (int64, error) {
+	return strconv.ParseInt(chi.URLParam(r, name), 10, 64)
+}
+
+func ok(w http.ResponseWriter) { writeJSON(w, http.StatusOK, map[string]bool{"ok": true}) }

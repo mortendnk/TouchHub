@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+/* Tokens mirror src/design/tokens.json (shared with the Android app). */
+:root {
+  --bg: #f5f2ec;
+  --surface: #ffffff;
+  --surface2: #ece8df;
+  --line: #ddd8cc;
+  --text: #1b1a17;
+  --muted: #69655c;
+  --accent: #b9542c;
+  --accent-soft: #f3e1d6;
+  --on-accent: #ffffff;
+  --ok: #2c7a57;
+  --warn: #a8701a;
+  --danger: #ad3434;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111214;
+    --surface: #1a1c1f;
+    --surface2: #23262a;
+    --line: #30343a;
+    --text: #ebe8e1;
+    --muted: #9b968c;
+    --accent: #e2794d;
+    --accent-soft: #3a261c;
+    --on-accent: #1a0f0a;
+    --ok: #4fb487;
+    --warn: #dca54b;
+    --danger: #e36a6a;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #111214;
+  --surface: #1a1c1f;
+  --surface2: #23262a;
+  --line: #30343a;
+  --text: #ebe8e1;
+  --muted: #9b968c;
+  --accent: #e2794d;
+  --accent-soft: #3a261c;
+  --on-accent: #1a0f0a;
+  --ok: #4fb487;
+  --warn: #dca54b;
+  --danger: #e36a6a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --radius-tile: 14px;
+  --radius-card: 22px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

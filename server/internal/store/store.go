@@ -123,6 +123,24 @@ var migrations = []string{
 		name  TEXT PRIMARY KEY,
 		count INTEGER NOT NULL DEFAULT 0
 	);`,
+	// 2: multiroom groups and per-client API keys
+	`CREATE TABLE groups (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		name       TEXT NOT NULL,
+		master_id  TEXT NOT NULL,
+		members    TEXT NOT NULL DEFAULT '[]', -- JSON array of device IDs, master excluded
+		persistent INTEGER NOT NULL DEFAULT 0, -- re-form after reboots or Wi-Fi loss
+		active     INTEGER NOT NULL DEFAULT 0, -- the user wants it formed right now
+		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE TABLE api_keys (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		name       TEXT NOT NULL,
+		prefix     TEXT NOT NULL,
+		hash       TEXT NOT NULL UNIQUE,
+		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		last_used  TIMESTAMP
+	);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -203,6 +221,26 @@ func (s *Store) UpsertDevice(ctx context.Context, d Device) error {
 		d.DeviceID, d.Name, d.Type, d.Host, d.HTTPPort, d.Firmware, d.MargeURL, d.MargeState, d.Profile, d.Telnet, d.SSH, d.LastSeen.UTC())
 
 	return err
+}
+
+// UpdateDeviceHost records a new address of a known device.
+func (s *Store) UpdateDeviceHost(ctx context.Context, id, host string, port int) error {
+	_, err := s.DB.ExecContext(ctx, "UPDATE devices SET host = ?, http_port = ?, last_seen = CURRENT_TIMESTAMP WHERE device_id = ?", host, port, id)
+	return err
+}
+
+// DeleteDevice forgets a device (backups and runs are kept).
+func (s *Store) DeleteDevice(ctx context.Context, id string) error {
+	res, err := s.DB.ExecContext(ctx, "DELETE FROM devices WHERE device_id = ?", id)
+	if err != nil {
+		return err
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
 }
 
 // GetDevice loads one device.
@@ -289,7 +327,12 @@ func (s *Store) GetBackup(ctx context.Context, id int64) (Backup, error) {
 
 // ListBackups returns a device's backups, newest first.
 func (s *Store) ListBackups(ctx context.Context, deviceID string) ([]Backup, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT id, device_id, reason, path, snapshot, created_at FROM backups WHERE device_id = ? ORDER BY id DESC", deviceID)
+	q, args := "SELECT id, device_id, reason, path, snapshot, created_at FROM backups", []any{}
+	if deviceID != "" {
+		q, args = q+" WHERE device_id = ?", append(args, deviceID)
+	}
+
+	rows, err := s.DB.QueryContext(ctx, q+" ORDER BY id DESC", args...)
 	if err != nil {
 		return nil, err
 	}

@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mdegn/touchhub/server/internal/api"
-	"github.com/mdegn/touchhub/server/internal/app"
-	"github.com/mdegn/touchhub/server/internal/config"
-	"github.com/mdegn/touchhub/server/internal/version"
+	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/app"
+	"github.com/mortendnk/touchhub/server/internal/config"
+	"github.com/mortendnk/touchhub/server/internal/version"
 )
 
 func main() {
@@ -51,10 +51,14 @@ func run() error {
 		return err
 	}
 
-	srv := &http.Server{Addr: cfg.Listen, Handler: a.Router(), ReadHeaderTimeout: 10 * time.Second}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if err := a.Start(ctx); err != nil {
+		return err
+	}
+
+	srv := &http.Server{Addr: cfg.Listen, Handler: a.Router(), ReadHeaderTimeout: 10 * time.Second}
 
 	go func() {
 		<-ctx.Done()

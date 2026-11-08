@@ -8,7 +8,7 @@ import (
 
 	"github.com/gesellix/bose-soundtouch/pkg/models"
 
-	"github.com/mdegn/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/fakedevice"
 )
 
 func TestClassifyMarge(t *testing.T) {

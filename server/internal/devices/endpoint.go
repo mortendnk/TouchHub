@@ -63,6 +63,16 @@ func ParseEndpoint(s string) (Endpoint, error) {
 	return ep, nil
 }
 
+// String is "host" for the default port, else "host:port" (ParseEndpoint
+// accepts both).
+func (e Endpoint) String() string {
+	if e.HTTPPort == 0 || e.HTTPPort == PortHTTP {
+		return e.Host
+	}
+
+	return e.HTTPAddr()
+}
+
 // HTTPAddr is host:port of the XML API.
 func (e Endpoint) HTTPAddr() string { return net.JoinHostPort(e.Host, strconv.Itoa(e.HTTPPort)) }
 

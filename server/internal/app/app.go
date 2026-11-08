@@ -3,22 +3,27 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/mdegn/touchhub/server/internal/api"
-	"github.com/mdegn/touchhub/server/internal/cloudemu"
-	"github.com/mdegn/touchhub/server/internal/config"
-	"github.com/mdegn/touchhub/server/internal/media"
-	"github.com/mdegn/touchhub/server/internal/migrate"
-	"github.com/mdegn/touchhub/server/internal/store"
-	"github.com/mdegn/touchhub/server/internal/version"
+	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/cloudemu"
+	"github.com/mortendnk/touchhub/server/internal/config"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/events"
+	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/version"
+	"github.com/mortendnk/touchhub/server/web"
 )
 
 // App holds the wired components.
@@ -26,14 +31,23 @@ type App struct {
 	Config    config.Config
 	PublicURL string
 	Log       *slog.Logger
+	Logs      *LogBuffer
 	Store     *store.Store
+	Hub       *events.Hub
 	Cloud     *cloudemu.Emulator
 	Engine    *migrate.Engine
 	Streams   *media.StreamProxy
+	Radio     *media.RadioBrowser
+	Devices   *devices.Manager
+	Started   time.Time
 }
 
 // NewLogger builds the slog logger from the config.
 func NewLogger(cfg config.Config) *slog.Logger {
+	return slog.New(baseHandler(cfg))
+}
+
+func baseHandler(cfg config.Config) slog.Handler {
 	var lvl slog.Level
 
 	switch strings.ToLower(cfg.Log.Level) {
@@ -47,16 +61,18 @@ func NewLogger(cfg config.Config) *slog.Logger {
 
 	opts := &slog.HandlerOptions{Level: lvl}
 	if cfg.Log.JSON {
-		return slog.New(slog.NewJSONHandler(os.Stderr, opts))
+		return slog.NewJSONHandler(os.Stderr, opts)
 	}
 
-	return slog.New(slog.NewTextHandler(os.Stderr, opts))
+	return slog.NewTextHandler(os.Stderr, opts)
 }
 
-// New opens the store and builds every component.
+// New opens the store and builds every component. A nil logger means: log
+// to stderr per config and keep recent records for /system/logs.
 func New(cfg config.Config, log *slog.Logger) (*App, error) {
+	logs := NewLogBuffer(1000)
 	if log == nil {
-		log = NewLogger(cfg)
+		log = slog.New(&teeHandler{next: baseHandler(cfg), buf: logs})
 	}
 
 	public, err := cfg.ResolvePublicURL()
@@ -77,11 +93,54 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		return nil, err
 	}
 
-	return &App{
-		Config: cfg, PublicURL: public, Log: log, Store: st, Cloud: emu,
+	hub := events.NewHub()
+	titles := &media.TitleBoard{}
+	titles.OnChange = func(stationID, title string) {
+		hub.Publish(events.Event{Type: events.TypeStreamTitle, Data: map[string]string{"station_id": stationID, "title": title}})
+	}
+
+	a := &App{
+		Config: cfg, PublicURL: public, Log: log, Logs: logs, Store: st, Hub: hub, Cloud: emu,
 		Engine:  &migrate.Engine{Store: st, BaseURL: public, BackupDir: filepath.Join(cfg.DataDir, "backups"), Log: log},
-		Streams: &media.StreamProxy{Store: st, FFmpeg: cfg.Media.FFmpeg, Log: log.With("component", "stream")},
-	}, nil
+		Streams: &media.StreamProxy{Store: st, FFmpeg: cfg.Media.FFmpeg, Log: log.With("component", "stream"), Titles: titles},
+		Radio:   &media.RadioBrowser{},
+		Started: time.Now(),
+	}
+
+	a.Devices = &devices.Manager{
+		Store: st, Hub: hub, Log: log.With("component", "devices"), OwnBases: []string{public}, Titles: titles,
+		DiscoverInterval: time.Duration(cfg.Discovery.IntervalSeconds) * time.Second,
+		Discover:         devices.DiscoverOptions{SSDP: true, MDNS: true, Hosts: cfg.Discovery.Hosts},
+	}
+	if cfg.Discovery.Disabled {
+		a.Devices.DiscoverInterval = -1
+	}
+
+	// A new ICY title changes now playing of every speaker on that station.
+	prev := titles.OnChange
+	titles.OnChange = func(stationID, title string) {
+		prev(stationID, title)
+
+		for _, d := range a.Devices.List() {
+			if d.NowPlaying != nil && d.NowPlaying.StationID == stationID {
+				a.Devices.Refresh(d.DeviceID)
+			}
+		}
+	}
+
+	return a, nil
+}
+
+// Start runs the background services (device tracking, discovery, group
+// keeper) until ctx ends. The CLI does not call it.
+func (a *App) Start(ctx context.Context) error {
+	if err := a.Devices.Start(ctx); err != nil {
+		return err
+	}
+
+	go a.Devices.KeepGroups(ctx, 30*time.Second)
+
+	return nil
 }
 
 // Close releases resources.
@@ -90,15 +149,35 @@ func (a *App) Close() error { return a.Store.Close() }
 // Router returns the HTTP handler of touchhubd.
 func (a *App) Router() http.Handler {
 	r := chi.NewRouter()
+	r.Use(securityHeaders)
 
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": version.Version, "public_url": a.PublicURL})
 	})
 
-	(&api.Server{Store: a.Store, Engine: a.Engine, Log: a.Log}).Mount(r)
+	(&api.Server{
+		Store: a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
+		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
+		Version: version.String(), Started: a.Started, Log: a.Log,
+		MaxVolume: a.Config.Safety.MaxVolume, MaxVolumeStep: a.Config.Safety.MaxVolumeStep,
+	}).Mount(r)
 	a.Streams.Mount(r)
 	a.Cloud.Mount(r)
 
+	r.NotFound(web.Handler().ServeHTTP)
+
 	return r
+}
+
+// securityHeaders sets headers for the web UI; speakers ignore them.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("X-Frame-Options", "DENY")
+
+		next.ServeHTTP(w, r)
+	})
 }

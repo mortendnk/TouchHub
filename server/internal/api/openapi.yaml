@@ -1,0 +1,1030 @@
+openapi: 3.1.0
+info:
+  title: TouchHub API
+  version: "1"
+  summary: Local replacement for the Bose SoundTouch cloud.
+  description: |
+    JSON API of a TouchHub server. Every operation except the auth flow and
+    this document needs either the header `X-API-Key: <key>`,
+    `Authorization: Bearer <key>` or the web UI session cookie.
+
+    The admin key is created on first start and shown by
+    `touchhub-cli apikey` on the server. Additional keys per client can be
+    created under `/apikeys`.
+
+    Live updates arrive on the WebSocket `/api/v1/events` (JSON text
+    messages, see `Event`).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /api/v1
+security:
+  - apiKey: []
+  - bearer: []
+  - session: []
+tags:
+  - name: auth
+  - name: devices
+  - name: presets
+  - name: stations
+  - name: groups
+  - name: migration
+  - name: system
+
+paths:
+  /openapi.yaml:
+    get:
+      tags: [system]
+      summary: This document
+      security: []
+      responses:
+        "200":
+          description: OpenAPI document
+          content:
+            application/yaml: {}
+
+  /auth/status:
+    get:
+      tags: [auth]
+      summary: Whether the admin password is set and the caller is signed in
+      security: []
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthStatus" }
+  /auth/setup:
+    post:
+      tags: [auth]
+      summary: Set the first admin password (needs the admin API key)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [api_key, password]
+              properties:
+                api_key: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in to the web UI
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the web UI session
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+  /auth/password:
+    post:
+      tags: [auth]
+      summary: Change the admin password (ends all other sessions)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current, new]
+              properties:
+                current: { type: string }
+                new: { type: string, minLength: 8 }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /events:
+    get:
+      tags: [system]
+      summary: WebSocket with live events
+      description: |
+        Upgrade to a WebSocket. The server first sends one `device.state`
+        event per known device, then every event as it happens. Event types:
+        `device.state`, `device.online`, `device.offline`, `device.added`,
+        `stream.title`, `groups.changed`, `stations.changed`,
+        `migration.finished`.
+      responses:
+        "101":
+          description: Switching protocols; messages are `Event` objects
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /devices:
+    get:
+      tags: [devices]
+      summary: All known devices with live state
+      responses:
+        "200":
+          description: Devices sorted by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Device" }
+    post:
+      tags: [devices]
+      summary: Add a device by address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host]
+              properties:
+                host: { type: string, examples: ["192.168.178.88"] }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "502": { $ref: "#/components/responses/Error" }
+  /devices/discover:
+    post:
+      tags: [devices]
+      summary: Run SSDP/mDNS discovery now
+      responses:
+        "200":
+          description: Devices found in this round
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Found" }
+  /devices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [devices]
+      summary: One device
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [devices]
+      summary: Forget a device (it comes back if it is discovered again)
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+        "404": { $ref: "#/components/responses/Error" }
+  /devices/{id}/refresh:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Re-read the state from the device
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/volume:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Set volume (absolute or relative) and mute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                level: { type: integer, minimum: 0, maximum: 100 }
+                delta: { type: integer }
+                mute: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/bass:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Set bass (range in the device's bass state)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [level]
+              properties:
+                level: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/key:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Press a remote control key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key:
+                  type: string
+                  enum: [PLAY, PAUSE, PLAY_PAUSE, STOP, PREV_TRACK, NEXT_TRACK, THUMBS_UP, THUMBS_DOWN, BOOKMARK,
+                    POWER, MUTE, VOLUME_UP, VOLUME_DOWN, PRESET_1, PRESET_2, PRESET_3, PRESET_4, PRESET_5, PRESET_6,
+                    AUX_INPUT, SHUFFLE_OFF, SHUFFLE_ON, REPEAT_OFF, REPEAT_ONE, REPEAT_ALL, ADD_FAVORITE, REMOVE_FAVORITE]
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/power:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Switch on or to standby (idempotent)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/source:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Select a source offered by the device (AUX, BLUETOOTH, PRODUCT/TV, ...)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string, examples: [AUX] }
+                source_account: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/name:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Rename the device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/play:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [stations]
+      summary: Play a stored station
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [station_id]
+              properties:
+                station_id: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "404": { $ref: "#/components/responses/Error" }
+  /devices/{id}/presets:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    get:
+      tags: [presets]
+      summary: The six hardware presets (empty slots are omitted)
+      responses:
+        "200":
+          description: Presets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Preset" }
+  /devices/{id}/presets/{slot}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+      - $ref: "#/components/parameters/Slot"
+    put:
+      tags: [presets]
+      summary: Store a station, or what is playing now, on a hardware preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                station_id: { type: string }
+                from_now_playing: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [presets]
+      summary: Clear a hardware preset
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+  /devices/{id}/presets/{slot}/play:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+      - $ref: "#/components/parameters/Slot"
+    post:
+      tags: [presets]
+      summary: Play a hardware preset (same as pressing the button)
+      responses:
+        "200": { $ref: "#/components/responses/Device" }
+
+  /radio/search:
+    get:
+      tags: [stations]
+      summary: Search radio-browser.info
+      parameters:
+        - { name: name, in: query, schema: { type: string } }
+        - { name: country, in: query, description: ISO 3166-1 alpha-2, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: codec, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: Matching stations, most popular first (not stored yet)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Station" }
+        "400": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /stations:
+    get:
+      tags: [stations]
+      summary: Stored stations (app presets), favorites first
+      parameters:
+        - { name: favorites, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: Stations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Station" }
+    post:
+      tags: [stations]
+      summary: Store a station (search result or custom stream URL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Station" }
+      responses:
+        "200": { $ref: "#/components/responses/Station" }
+        "400": { $ref: "#/components/responses/Error" }
+  /stations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/StationID"
+    get:
+      tags: [stations]
+      summary: One station
+      responses:
+        "200": { $ref: "#/components/responses/Station" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [stations]
+      summary: Rename or (un)favorite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                favorite: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Station" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [stations]
+      summary: Delete a station (refused while it is on a hardware preset unless force=true)
+      parameters:
+        - { name: force, in: query, schema: { type: boolean } }
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+        "409": { $ref: "#/components/responses/Error" }
+  /stations/{id}/art:
+    parameters:
+      - $ref: "#/components/parameters/StationID"
+    get:
+      tags: [stations]
+      summary: Station logo (cached)
+      responses:
+        "200":
+          description: Image
+          content:
+            image/*: {}
+        "404":
+          description: No logo
+
+  /groups:
+    get:
+      tags: [groups]
+      summary: Stored multiroom groups
+      responses:
+        "200":
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Group" }
+    post:
+      tags: [groups]
+      summary: Create a group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupInput" }
+      responses:
+        "201": { $ref: "#/components/responses/Group" }
+        "400": { $ref: "#/components/responses/Error" }
+  /groups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GroupID"
+    put:
+      tags: [groups]
+      summary: Change a group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupInput" }
+      responses:
+        "200": { $ref: "#/components/responses/Group" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [groups]
+      summary: Delete a group (the zone stays until dissolved)
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+  /groups/{id}/apply:
+    parameters:
+      - $ref: "#/components/parameters/GroupID"
+    post:
+      tags: [groups]
+      summary: Form the zone (offline members are skipped)
+      responses:
+        "200": { $ref: "#/components/responses/Group" }
+        "502": { $ref: "#/components/responses/Error" }
+  /groups/{id}/dissolve:
+    parameters:
+      - $ref: "#/components/parameters/GroupID"
+    post:
+      tags: [groups]
+      summary: End the zone
+      responses:
+        "200": { $ref: "#/components/responses/Group" }
+  /groups/{id}/volume:
+    parameters:
+      - $ref: "#/components/parameters/GroupID"
+    post:
+      tags: [groups]
+      summary: Set the same volume on all speakers of the group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [level]
+              properties:
+                level: { type: integer, minimum: 0, maximum: 100 }
+      responses:
+        "200": { $ref: "#/components/responses/Group" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /migration/scan:
+    post:
+      tags: [migration]
+      summary: Read-only check of a device (state, URLs, possible methods)
+      requestBody: { $ref: "#/components/requestBodies/Migration" }
+      responses:
+        "200":
+          description: Scan result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScanResult" }
+        "502": { $ref: "#/components/responses/Error" }
+  /migration/start:
+    post:
+      tags: [migration]
+      summary: Back up, point the device at TouchHub, reboot and verify
+      description: Runs to completion even if the client disconnects.
+      requestBody: { $ref: "#/components/requestBodies/Migration" }
+      responses:
+        "200": { $ref: "#/components/responses/MigrationResult" }
+        "502": { $ref: "#/components/responses/Error" }
+  /migration/verify:
+    post:
+      tags: [migration]
+      summary: Check a migrated device (URLs, pairing, presets, radio, zone)
+      requestBody: { $ref: "#/components/requestBodies/Migration" }
+      responses:
+        "200":
+          description: One result per axis
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Axis" }
+  /migration/revert:
+    post:
+      tags: [migration]
+      summary: Point the device back at Bose or at a backup
+      requestBody: { $ref: "#/components/requestBodies/Migration" }
+      responses:
+        "200": { $ref: "#/components/responses/MigrationResult" }
+        "400": { $ref: "#/components/responses/Error" }
+  /migration/runs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [migration]
+      summary: Result of a past migration or revert run
+      responses:
+        "200": { $ref: "#/components/responses/MigrationResult" }
+        "404": { $ref: "#/components/responses/Error" }
+  /backups:
+    get:
+      tags: [migration]
+      summary: Device backups (newest first)
+      parameters:
+        - { name: device_id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Backups without snapshot content
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Backup" }
+
+  /system/health:
+    get:
+      tags: [system]
+      summary: Server overview
+      responses:
+        "200":
+          description: Health
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /system/logs:
+    get:
+      tags: [system]
+      summary: Recent server log records (newest first)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 200, maximum: 1000 } }
+      responses:
+        "200":
+          description: Log records
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LogEntry" }
+  /system/apikey/rotate:
+    post:
+      tags: [system]
+      summary: Replace the admin API key
+      responses:
+        "200":
+          description: The new key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  key: { type: string }
+  /apikeys:
+    get:
+      tags: [system]
+      summary: Client API keys (without secrets)
+      responses:
+        "200":
+          description: Keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/APIKey" }
+    post:
+      tags: [system]
+      summary: Create a client key (the secret is only returned here)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, examples: ["Pixel 8"] }
+      responses:
+        "201":
+          description: New key
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/APIKey"
+                  - type: object
+                    properties:
+                      key: { type: string }
+  /apikeys/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [system]
+      summary: Revoke a client key
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: X-API-Key }
+    bearer: { type: http, scheme: bearer }
+    session: { type: apiKey, in: cookie, name: th_session }
+
+  parameters:
+    DeviceID:
+      name: id
+      in: path
+      required: true
+      description: Device ID (MAC address without separators)
+      schema: { type: string, examples: ["F45EAB000020"] }
+    Slot:
+      name: slot
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1, maximum: 6 }
+    StationID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, examples: ["f0e2882bd266"] }
+    GroupID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+
+  requestBodies:
+    Migration:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [host]
+            properties:
+              host: { type: string, examples: ["192.168.178.88"] }
+              options:
+                type: object
+                properties:
+                  method: { type: string, enum: [telnet, ssh, usb], description: omit for automatic }
+                  allow_old_firmware: { type: boolean }
+                  import_presets: { type: boolean, default: true }
+                  play_test: { type: boolean, default: true }
+                  persist_ssh: { type: boolean, default: false }
+              revert:
+                type: object
+                properties:
+                  target: { type: string, enum: [bose, backup] }
+                  method: { type: string, enum: [telnet, ssh, usb] }
+                  backup_id: { type: integer }
+                  restore_presets: { type: boolean }
+
+  responses:
+    OK:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok: { type: boolean }
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Session:
+      description: Signed in; sets the th_session cookie
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AuthStatus" }
+    Device:
+      description: Device state after the action
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Device" }
+    Station:
+      description: Station
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Station" }
+    Group:
+      description: Group
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Group" }
+    MigrationResult:
+      description: Migration or revert result
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/MigrationResult" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    AuthStatus:
+      type: object
+      properties:
+        setup_required: { type: boolean }
+        authenticated: { type: boolean }
+        version: { type: string }
+    Event:
+      type: object
+      required: [type, time]
+      properties:
+        type: { type: string, examples: [device.state] }
+        device_id: { type: string }
+        data:
+          description: "device.state: Device; stream.title: {station_id, title}; migration.finished: {status, run_id}"
+        time: { type: string, format: date-time }
+    Device:
+      type: object
+      properties:
+        device_id: { type: string }
+        name: { type: string }
+        type: { type: string, examples: ["SoundTouch 20"] }
+        host: { type: string }
+        http_port: { type: integer }
+        online: { type: boolean }
+        live: { type: boolean, description: WebSocket to the device is connected }
+        last_seen: { type: string, format: date-time }
+        firmware: { type: string }
+        firmware_ok: { type: boolean }
+        marge_url: { type: string }
+        marge_state: { type: string, enum: [bose, touchhub, foreign, none] }
+        profile:
+          type: object
+          properties:
+            key: { type: string, examples: [st20] }
+            name: { type: string }
+            features:
+              type: array
+              items: { type: string }
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              account: { type: string }
+              status: { type: string }
+              label: { type: string }
+        now_playing: { $ref: "#/components/schemas/NowPlaying" }
+        volume:
+          type: object
+          properties:
+            level: { type: integer }
+            muted: { type: boolean }
+        bass:
+          type: object
+          properties:
+            level: { type: integer }
+            min: { type: integer }
+            max: { type: integer }
+            default: { type: integer }
+            available: { type: boolean }
+        presets:
+          type: array
+          items: { $ref: "#/components/schemas/Preset" }
+        zone:
+          type: object
+          properties:
+            role: { type: string, enum: [standalone, master, member] }
+            master: { type: string }
+            members:
+              type: array
+              items:
+                type: object
+                properties:
+                  device_id: { type: string }
+                  ip: { type: string }
+        telnet_reachable: { type: boolean }
+        ssh_open: { type: boolean }
+    NowPlaying:
+      type: object
+      properties:
+        source: { type: string }
+        source_account: { type: string }
+        status: { type: string, examples: [PLAY_STATE] }
+        standby: { type: boolean }
+        item_name: { type: string }
+        station: { type: string }
+        track: { type: string }
+        artist: { type: string }
+        album: { type: string }
+        art_url: { type: string }
+        location: { type: string }
+        stream_type: { type: string }
+        presetable: { type: boolean }
+        station_id: { type: string, description: TouchHub station being played }
+        stream_title: { type: string, description: Current ICY title from the stream proxy }
+    Preset:
+      type: object
+      properties:
+        slot: { type: integer }
+        source: { type: string }
+        type: { type: string }
+        name: { type: string }
+        location: { type: string }
+        station_id: { type: string }
+        station:
+          type: object
+          properties:
+            name: { type: string }
+            stream_url: { type: string }
+            image_url: { type: string }
+            via: { type: string }
+    Found:
+      type: object
+      properties:
+        device_id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        marge_url: { type: string }
+        methods:
+          type: array
+          items: { type: string }
+        endpoint:
+          type: object
+          properties:
+            host: { type: string }
+            http_port: { type: integer }
+    Station:
+      type: object
+      required: [stream_url]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+        stream_url: { type: string }
+        image_url: { type: string }
+        homepage: { type: string }
+        country: { type: string }
+        tags: { type: string }
+        codec: { type: string }
+        hls: { type: boolean }
+        source: { type: string, enum: [radiobrowser, import, manual] }
+        favorite: { type: boolean }
+        proxy_url: { type: string, readOnly: true }
+        stream_title: { type: string, readOnly: true }
+    GroupInput:
+      type: object
+      required: [name, master_id, members]
+      properties:
+        name: { type: string }
+        master_id: { type: string }
+        members:
+          type: array
+          items: { type: string }
+        persistent: { type: boolean, description: Re-form automatically after reboots or Wi-Fi loss }
+    Group:
+      allOf:
+        - $ref: "#/components/schemas/GroupInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            active: { type: boolean }
+            formed: { type: boolean }
+    ScanResult:
+      type: object
+      properties:
+        state: { type: string }
+        url_source: { type: string }
+        methods:
+          type: array
+          items: { type: string }
+        recommended: { type: string }
+        firmware_ok: { type: boolean }
+        notes:
+          type: array
+          items: { type: string }
+    Axis:
+      type: object
+      properties:
+        name: { type: string, enum: [urls, pairing, presets, radio, zone] }
+        ok: { type: boolean }
+        detail: { type: string }
+    MigrationResult:
+      type: object
+      properties:
+        status: { type: string, enum: [succeeded, failed, needs_usb, firmware_update_required, verify_incomplete] }
+        method: { type: string }
+        run_id: { type: integer }
+        device_id: { type: string }
+        backup_id: { type: integer }
+        backup_path: { type: string }
+        imported_presets: { type: integer }
+        axes:
+          type: array
+          items: { $ref: "#/components/schemas/Axis" }
+        next:
+          type: array
+          items: { type: string }
+        error: { type: string }
+        log: { type: string }
+    Backup:
+      type: object
+      properties:
+        id: { type: integer }
+        device_id: { type: string }
+        reason: { type: string }
+        path: { type: string }
+        created_at: { type: string, format: date-time }
+    Health:
+      type: object
+      properties:
+        status: { type: string }
+        version: { type: string }
+        public_url: { type: string }
+        uptime_seconds: { type: integer }
+        devices: { type: integer }
+        devices_online: { type: integer }
+        event_clients: { type: integer }
+    LogEntry:
+      type: object
+      properties:
+        time: { type: string, format: date-time }
+        level: { type: string }
+        message: { type: string }
+        attrs:
+          type: object
+          additionalProperties: { type: string }
+    APIKey:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        prefix: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used: { type: string, format: date-time }

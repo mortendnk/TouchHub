@@ -11,7 +11,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/mdegn/touchhub/server/internal/version"
+	"github.com/mortendnk/touchhub/server/internal/version"
 )
 
 func main() {
@@ -38,14 +38,19 @@ func newApp(out io.Writer) *cli.App {
 
 			return nil
 		},
-		Commands: []*cli.Command{
+		Commands: append([]*cli.Command{
 			discoverCommand(),
 			deviceCommand(),
+			devicesCommand(),
+			radioCommand(),
+			stationCommand(),
+			groupCommand(),
+			systemCommand(),
 			migrateCommand(),
 			usbCommand(),
 			firmwareCommand(),
 			backupCommand(),
 			apikeyCommand(),
-		},
+		}, controlCommands()...),
 	}
 }

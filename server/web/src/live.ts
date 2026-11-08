@@ -1,0 +1,99 @@
+// Live state: devices and stream titles kept current by /api/v1/events.
+import { useSyncExternalStore } from "react";
+import type { Device } from "./api";
+
+interface Snapshot {
+  devices: Record<string, Device>;
+  connected: boolean;
+  // Bumped on groups.changed / stations.changed so views can refetch.
+  groupsRev: number;
+  stationsRev: number;
+  migrationsRev: number;
+}
+
+let snap: Snapshot = { devices: {}, connected: false, groupsRev: 0, stationsRev: 0, migrationsRev: 0 };
+const listeners = new Set<() => void>();
+
+function set(next: Partial<Snapshot>) {
+  snap = { ...snap, ...next };
+  listeners.forEach((l) => l());
+}
+
+export function putDevice(d: Device) {
+  set({ devices: { ...snap.devices, [d.device_id]: d } });
+}
+
+export function removeDevice(id: string) {
+  const next = { ...snap.devices };
+  delete next[id];
+  set({ devices: next });
+}
+
+let ws: WebSocket | null = null;
+let retry = 0;
+let stopped = true;
+
+export function connect() {
+  stopped = false;
+  open();
+}
+
+export function disconnect() {
+  stopped = true;
+  ws?.close();
+  ws = null;
+}
+
+function open() {
+  if (stopped || ws) return;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const sock = new WebSocket(`${proto}//${location.host}/api/v1/events`);
+  ws = sock;
+
+  sock.onopen = () => {
+    retry = 0;
+    set({ connected: true });
+  };
+  sock.onmessage = (m) => {
+    try {
+      const e = JSON.parse(m.data as string) as { type: string; device_id?: string; data?: unknown };
+      switch (e.type) {
+        case "device.state":
+          putDevice(e.data as Device);
+          break;
+        case "groups.changed":
+          set({ groupsRev: snap.groupsRev + 1 });
+          break;
+        case "stations.changed":
+          set({ stationsRev: snap.stationsRev + 1 });
+          break;
+        case "migration.finished":
+          set({ migrationsRev: snap.migrationsRev + 1 });
+          break;
+      }
+    } catch {
+      /* ignore malformed */
+    }
+  };
+  sock.onclose = () => {
+    ws = null;
+    set({ connected: false });
+    if (stopped) return;
+    retry = Math.min(retry + 1, 6);
+    setTimeout(open, 500 * 2 ** retry);
+  };
+}
+
+export function useLive(): Snapshot {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => snap,
+  );
+}
+
+export function sortedDevices(s: Snapshot): Device[] {
+  return Object.values(s.devices).sort((a, b) => a.name.localeCompare(b.name) || a.device_id.localeCompare(b.device_id));
+}

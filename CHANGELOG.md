@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Phase 3: Media, presets, zones, API v1, web UI
+- Device manager: one gabbo WebSocket per speaker as change trigger, normalized live state, polling fallback, discovery every 60 s with IP change detection (configurable under `discovery`).
+- API v1: device control (volume, bass, keys, power, source, name), hardware presets, play station, radio-browser search, stations (app presets, favorites, custom streams, cached logos), multiroom groups (persistent, auto re-forming), backups, health, logs, per-client API keys, admin password login, `/api/v1/events` WebSocket. OpenAPI 3.1 at `/api/v1/openapi.yaml`, checked against the router by a test.
+- Stream proxy reads ICY `StreamTitle` and exposes it in now playing.
+- Web UI (German default, English): control page with now playing, volume/bass, sources, preset tiles, radio search and favorites, groups; manage page with devices, migration wizard, backups, custom streams, API keys, password, logs. Light/dark theme, PWA manifest and service worker.
+- Volume safety: the web UI slider only moves when its knob is dragged (a tap on the track used to jump there, which set a speaker to almost 100 % on a phone), plus -/+ step buttons. The server caps each raise to `safety.max_volume_step` (default 20) and all volumes to `safety.max_volume`, and logs every control action with its sender.
+- Radio on speakers without an internet radio source (not migrated yet, e.g. the ST300) plays through UPnP; storing such a station on a preset gives a clear error.
+- "Install as app" button (Chrome/Edge) and install hints for iOS and plain HTTP.
+- CLI: `devices`, `volume`, `bass`, `key`, `power`, `source`, `rename`, `play`, `preset`, `radio search`, `station`, `group`, `system` via the API (local server found automatically).
+
 ### Phase 2: Cloud emulation and migration
 - `internal/cloudemu`: marge/BMX/orion via gesellix handlers, own swupdate (empty by default, per-device opt-in with explicit approval) and stats counters.
 - `internal/migrate`: scan, firmware check, backup (SQLite + files), telnet 17000 and SSH/XML methods, USB assistant, reboot wait, five-axis verify, revert to Bose or to a backup (optionally with presets), foreign preset import.

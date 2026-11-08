@@ -38,6 +38,24 @@ type Config struct {
 	Media struct {
 		FFmpeg string `yaml:"ffmpeg"` // path to ffmpeg, default "ffmpeg"
 	} `yaml:"media"`
+
+	Safety struct {
+		// MaxVolume caps every volume set through TouchHub (1-100).
+		MaxVolume int `yaml:"max_volume"`
+		// MaxVolumeStep is how far one command may raise the volume; larger
+		// jumps are cut to this step. 0 disables the limit.
+		MaxVolumeStep int `yaml:"max_volume_step"`
+	} `yaml:"safety"`
+
+	Discovery struct {
+		// Disabled stops the periodic SSDP/mDNS search; devices can still
+		// be added by address.
+		Disabled bool `yaml:"disabled"`
+		// IntervalSeconds between searches, default 60.
+		IntervalSeconds int `yaml:"interval_seconds"`
+		// Hosts are always probed in addition (static addresses).
+		Hosts []string `yaml:"hosts"`
+	} `yaml:"discovery"`
 }
 
 // Default returns the built-in defaults.
@@ -48,6 +66,8 @@ func Default() Config {
 	c.DataDir = "/var/lib/touchhub"
 	c.Log.Level = "info"
 	c.Media.FFmpeg = "ffmpeg"
+	c.Safety.MaxVolume = 100
+	c.Safety.MaxVolumeStep = 20
 
 	return c
 }

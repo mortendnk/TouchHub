@@ -14,10 +14,10 @@ import (
 
 	"github.com/gesellix/bose-soundtouch/pkg/models"
 
-	"github.com/mdegn/touchhub/server/internal/cloudemu"
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/media"
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/cloudemu"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/media"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 // Method is how URLs get onto a device.
@@ -170,11 +170,26 @@ func (e *Engine) Scan(ctx context.Context, ep devices.Endpoint) (*ScanResult, er
 
 // MigrateOptions tunes Migrate.
 type MigrateOptions struct {
-	Method           Method // empty: automatic
-	AllowOldFirmware bool
-	ImportPresets    bool // re-point foreign or Bose radio presets at TouchHub
-	PlayTest         bool // play preset 1 during verification
-	PersistSSH       bool // keep remote_services after a USB migration
+	Method           Method `json:"method,omitempty"` // empty: automatic
+	AllowOldFirmware bool   `json:"allow_old_firmware"`
+	ImportPresets    bool   `json:"import_presets"` // re-point foreign or Bose radio presets at TouchHub
+	PlayTest         bool   `json:"play_test"`      // play preset 1 during verification
+	PersistSSH       bool   `json:"persist_ssh"`    // keep remote_services after a USB migration
+}
+
+// UnmarshalJSON starts from DefaultMigrateOptions, so API clients only send
+// what they want to change.
+func (o *MigrateOptions) UnmarshalJSON(data []byte) error {
+	type plain MigrateOptions
+
+	v := plain(DefaultMigrateOptions())
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+
+	*o = MigrateOptions(v)
+
+	return nil
 }
 
 // DefaultMigrateOptions is what the wizard uses.
@@ -511,11 +526,7 @@ func (e *Engine) verify(ctx context.Context, ep devices.Endpoint, stations map[i
 			continue
 		}
 
-		item := &models.ContentItem{
-			Source: "LOCAL_INTERNET_RADIO", Type: "stationurl", ItemName: st.Name, ContainerArt: st.ImageURL, IsPresetable: true,
-			Location: media.OrionLocation(e.BaseURL, st.ID, st.Name, st.ImageURL),
-		}
-		if err := c.StorePreset(slot, item); err != nil {
+		if err := c.StorePreset(slot, media.StationContentItem(e.BaseURL, st)); err != nil {
 			presetAxis.OK = false
 			presetAxis.Detail += fmt.Sprintf("slot %d: %v; ", slot, err)
 
@@ -531,11 +542,7 @@ func (e *Engine) verify(ctx context.Context, ep devices.Endpoint, stations map[i
 	// ever filled; an existing preset is never overwritten for a test.
 	if err == nil && opts.PlayTest && !hasSlot(presets, 1) {
 		if st, terr := e.testStation(ctx); terr == nil {
-			item := &models.ContentItem{
-				Source: "LOCAL_INTERNET_RADIO", Type: "stationurl", ItemName: st.Name, IsPresetable: true,
-				Location: media.OrionLocation(e.BaseURL, st.ID, st.Name, st.ImageURL),
-			}
-			if serr := c.StorePreset(1, item); serr == nil {
+			if serr := c.StorePreset(1, media.StationContentItem(e.BaseURL, st)); serr == nil {
 				fmt.Fprintf(log, "slot 1 was empty, stored test preset %q\n", st.Name)
 				presets, err = c.GetPresets()
 			} else {
@@ -680,10 +687,10 @@ func (e *Engine) accountID(ctx context.Context) (string, error) {
 
 // RevertOptions selects the revert target.
 type RevertOptions struct {
-	Target         string // "bose" (factory URLs) or "backup"
-	BackupID       int64  // for Target "backup"; 0 = latest pre-migration backup
-	RestorePresets bool   // also write back the presets from the backup
-	Method         Method // empty: automatic
+	Target         string `json:"target"`              // "bose" (factory URLs) or "backup"
+	BackupID       int64  `json:"backup_id,omitempty"` // for Target "backup"; 0 = latest pre-migration backup
+	RestorePresets bool   `json:"restore_presets"`     // also write back the presets from the backup
+	Method         Method `json:"method,omitempty"`    // empty: automatic
 }
 
 // Revert points the device back at Bose or at the URLs of a backup.

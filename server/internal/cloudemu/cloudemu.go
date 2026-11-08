@@ -23,7 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 // Options configures the emulation.

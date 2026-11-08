@@ -10,11 +10,11 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/mdegn/touchhub/server/internal/api"
-	"github.com/mdegn/touchhub/server/internal/app"
-	"github.com/mdegn/touchhub/server/internal/config"
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/app"
+	"github.com/mortendnk/touchhub/server/internal/config"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/migrate"
 )
 
 // serverFlags select either the local TouchHub data (config/data-dir) or a

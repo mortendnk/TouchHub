@@ -6,8 +6,8 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/mdegn/touchhub/server/internal/cloudemu"
-	"github.com/mdegn/touchhub/server/internal/migrate"
+	"github.com/mortendnk/touchhub/server/internal/cloudemu"
+	"github.com/mortendnk/touchhub/server/internal/migrate"
 )
 
 func usbCommand() *cli.Command {

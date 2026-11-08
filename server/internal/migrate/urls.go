@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mdegn/touchhub/server/internal/cloudemu"
+	"github.com/mortendnk/touchhub/server/internal/cloudemu"
 )
 
 // PrivateCfgPath is the file the firmware reads at boot.

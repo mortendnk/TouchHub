@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 // backupEndpoints are read verbatim into every snapshot.

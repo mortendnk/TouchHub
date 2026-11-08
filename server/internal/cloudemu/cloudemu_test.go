@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 func newEmu(t *testing.T) (*Emulator, *store.Store, *httptest.Server) {

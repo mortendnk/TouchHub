@@ -2,8 +2,8 @@
 
 Decisions taken during implementation that the project brief left open. Newest last.
 
-## D1: Go module path `github.com/mdegn/touchhub/server`
-The brief uses `<owner>` as a placeholder. `mdegn` is a stand-in until the repository is published. Renaming is a single search and replace over `server/` plus the Makefile.
+## D1: Go module path `github.com/mortendnk/touchhub/server`
+The brief uses `<owner>` as a placeholder. The repository is `github.com/mortendnk/touchhub` (the stand-in `mdegn` was replaced in phase 3).
 
 ## D2: gesellix/bose-soundtouch pinned to a main-branch commit
 The latest tag (v0.138.1) does not yet contain `discovery.ScanSubnets`, which TouchHub uses for the subnet scan fallback when multicast is blocked. We pin `v0.138.2-0.20261101222410-95f693b48632` and move to the next tag once it is released. No fork is needed so far.
@@ -49,3 +49,30 @@ To migrate the real ST20 onto the LXC (checkpoint 1 answer: "LXC first"), the mi
 
 ## D16: LXC bundle install without GitHub release
 `create-lxc.sh` accepts `TOUCHHUB_BUNDLE=/path/touchhub-linux-amd64.tar.gz` (checksum file next to it is verified) in addition to downloading a release. The systemd unit omits namespace based hardening because it fails (226/NAMESPACE) in unprivileged containers without nesting.
+
+## D17: Device manager
+One goroutine per known device. The gabbo WebSocket (gesellix `WebSocketClient`, with its own reconnect) is only used as a trigger: any message schedules a state refresh (150 ms settle time) that reads now playing, volume, bass, presets and zone over HTTP. A 30 s poll covers devices whose WebSocket is down; `/info`, sources and the port probe are re-read every 5 minutes. The manager publishes one normalized `device.state` snapshot per change. Parsing every gabbo event type into deltas was not worth the extra code and edge cases. Discovery (SSDP + mDNS, configurable, can be disabled) runs every 60 s and updates addresses by device ID.
+
+## D18: Hand-written OpenAPI 3.1
+The brief suggests generating the spec (for example with oapi-codegen). Its 3.1 support is incomplete, and generated server stubs would replace the chi handlers that already exist. The spec is therefore written by hand in `internal/api/openapi.yaml`, embedded and served at `/api/v1/openapi.yaml`. `TestOpenAPICoversRoutes` fails if a route is missing from the spec or the spec documents a route that does not exist. `docs/API.md` points to it.
+
+## D19: Web UI authentication
+All of `/api/v1` needs authentication, reads included (the speakers' own ports stay unauthenticated, see TROUBLESHOOTING.md). Three ways: the admin API key (plain in settings, shown by `touchhub-cli apikey`), per-client keys (stored as SHA-256, shown once, revocable) and a session cookie for the web UI. The first admin password can only be set with the admin API key, so nobody else on the LAN can claim a fresh installation. Sessions are HMAC-signed cookies (30 days, `HttpOnly`, `SameSite=Strict`); changing the password rotates the HMAC secret and ends all sessions. Cookie-authenticated writes with a foreign `Origin` are rejected.
+
+## D20: Web UI stack and design tokens
+Vite + React + TypeScript + Tailwind as the brief asks, without a router library (four routes, history API) and with lucide icons as the only runtime dependency besides React. No web fonts: system font stack, nothing is loaded from the internet. Colors, radii, spacing and type sizes live in `server/web/src/design/tokens.json`; the Android app takes the same values. German is the default UI language, English is switchable and remembered in the browser.
+
+## D21: PWA needs a secure context
+Service workers and installation require HTTPS or `localhost`. Speakers must keep talking plain HTTP (they cannot validate our certificates), so touchhubd itself stays on HTTP. To install the PWA on phones, put TouchHub behind a reverse proxy with a valid certificate (for example `https://touchhub.home.example`) and open the UI there; speakers keep using `public_url`. Without HTTPS the UI works fully in the browser, it just cannot be installed or cached offline.
+
+## D22: ICY titles from the stream proxy
+The stream proxy always asks the station for in-band metadata, records the current `StreamTitle` per station and strips the metadata again if the speaker did not ask for it. Speakers with a display show what they parse themselves; TouchHub adds `stream_title` to now playing, so the web UI and the app can show the song for every speaker.
+
+## D23: App presets and groups
+"Unlimited app presets" are the stored stations with the favorite flag; any of them can be put on a hardware slot. Multiroom groups are stored in SQLite (master + members, `persistent` flag). A keeper re-forms persistent groups that the user activated, checking every 30 s and trying at most once per minute and group, after a speaker reboot or Wi-Fi loss.
+
+## D24: Volume safety
+A tap on a native range input makes it jump to the tapped position; on a phone this set a real speaker to almost 100 % at night. The slider is now a custom control that only follows a drag of its knob, relative to where the drag started, with `touch-action: pan-y` on the track so scrolling never changes it; -/+ buttons step by 2. Independent of any client, the API caps every set to `safety.max_volume` (default 100) and every raise to `safety.max_volume_step` above the current level (default 20, `0` disables), and logs each control request with remote address and user agent. Lowering is never limited.
+
+## D25: Radio without an internet radio source
+`LOCAL_INTERNET_RADIO` is one of the sources the cloud account provides; a speaker that still points at the dead Bose cloud (the ST300 before its migration) does not list it and answers "invalid source". Playing a station then falls back to UPnP AVTransport with the stream proxy URL, which needs no cloud. Hardware presets need the content item, so storing a station on such a speaker is refused with a hint to migrate it.

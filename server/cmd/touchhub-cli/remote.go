@@ -10,7 +10,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/mdegn/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/api"
 )
 
 // remoteMode reports whether --api points at a running touchhubd.

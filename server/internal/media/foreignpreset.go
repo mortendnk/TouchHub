@@ -7,6 +7,10 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+
+	"github.com/gesellix/bose-soundtouch/pkg/models"
+
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 // ResolvedStation is what we could learn about a preset's radio station.
@@ -75,6 +79,22 @@ func StreamURL(base, stationID string) string {
 	return strings.TrimSuffix(base, "/") + "/stream/" + stationID
 }
 
+// StationIDFromStream returns the station ID if streamURL is a TouchHub
+// stream proxy URL (".../stream/<id>").
+func StationIDFromStream(streamURL string) (string, bool) {
+	u, err := url.Parse(streamURL)
+	if err != nil {
+		return "", false
+	}
+
+	dir, id, ok := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+	if !ok || dir != "stream" || id == "" || strings.Contains(id, "/") {
+		return "", false
+	}
+
+	return id, true
+}
+
 // OrionLocation builds the preset location for a station. The speaker
 // resolves it through TouchHub's orion adapter and then plays the stream
 // proxy URL, never a foreign host.
@@ -86,4 +106,13 @@ func OrionLocation(base, stationID, name, imageURL string) string {
 	})
 
 	return strings.TrimSuffix(base, "/") + OrionPath + "?data=" + url.QueryEscape(base64.StdEncoding.EncodeToString(payload))
+}
+
+// StationContentItem is the LOCAL_INTERNET_RADIO content item that makes a
+// speaker play st through TouchHub (for presets and for direct play).
+func StationContentItem(base string, st store.Station) *models.ContentItem {
+	return &models.ContentItem{
+		Source: "LOCAL_INTERNET_RADIO", Type: "stationurl", ItemName: st.Name, ContainerArt: st.ImageURL, IsPresetable: true,
+		Location: OrionLocation(base, st.ID, st.Name, st.ImageURL),
+	}
 }

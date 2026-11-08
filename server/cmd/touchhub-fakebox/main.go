@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mdegn/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/fakedevice"
 )
 
 func main() {

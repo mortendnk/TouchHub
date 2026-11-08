@@ -27,7 +27,7 @@ linters:
         - (*golang.org/x/crypto/ssh.Session).Close
         - (*golang.org/x/crypto/ssh.ServerConn).Close
         - (golang.org/x/crypto/ssh.Channel).Close
-        - (*github.com/mdegn/touchhub/server/internal/app.App).Close
+        - (*github.com/mortendnk/touchhub/server/internal/app.App).Close
     revive:
       rules:
         - name: exported
@@ -44,4 +44,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/mdegn/touchhub
+        - github.com/mortendnk/touchhub

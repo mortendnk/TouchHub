@@ -2,7 +2,7 @@
 # TouchHub: create (or update) a Debian 12 LXC container on a Proxmox VE host.
 #
 # Run as root on the Proxmox host:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mdegn/touchhub/main/deploy/proxmox/create-lxc.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/touchhub/main/deploy/proxmox/create-lxc.sh)"
 # or with a local release bundle (no GitHub release needed):
 #   TOUCHHUB_BUNDLE=/root/touchhub-linux-amd64.tar.gz bash create-lxc.sh
 #
@@ -21,7 +21,7 @@ DISK_GB="${DISK_GB:-4}"
 NET="${NET:-ip=dhcp}"              # e.g. NET="ip=192.168.178.10/24,gw=192.168.178.1"
 PORT="${PORT:-8000}"
 TOUCHHUB_VERSION="${TOUCHHUB_VERSION:-latest}"
-TOUCHHUB_REPO="${TOUCHHUB_REPO:-mdegn/touchhub}"
+TOUCHHUB_REPO="${TOUCHHUB_REPO:-mortendnk/touchhub}"
 TOUCHHUB_BUNDLE="${TOUCHHUB_BUNDLE:-}"   # local tar.gz instead of a download
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 
@@ -64,7 +64,8 @@ fi
 mkdir -p "$WORK/bundle"
 tar -xzf "$WORK/bundle.tar.gz" -C "$WORK/bundle"
 for f in touchhubd touchhub-cli; do
-  [[ -x "$WORK/bundle/$f" ]] || fail "bundle lacks $f"
+  [[ -f "$WORK/bundle/$f" ]] || fail "bundle lacks $f"
+  chmod 0755 "$WORK/bundle/$f" # archives packed on Windows carry no exec bit
 done
 
 # --- 2. Find or create the container --------------------------------------
@@ -73,13 +74,16 @@ if [[ -n "$CTID" ]] && pct status "$CTID" >/dev/null 2>&1; then
   existing="$CTID"
 else
   for id in $(pct list | awk 'NR>1 {print $1}'); do
-    if pct config "$id" | grep -q "^hostname: $CT_HOSTNAME\$"; then existing="$id"; break; fi
+    # Read the config first: with pipefail, `pct config | grep -q` fails on
+    # SIGPIPE exactly when grep finds the line early.
+    cfg="$(pct config "$id" 2>/dev/null || true)"
+    if grep -qx "hostname: $CT_HOSTNAME" <<<"$cfg"; then existing="$id"; break; fi
   done
 fi
 
 if [[ -n "$existing" ]]; then
   CTID="$existing"
-  log "updating existing container $CTID ($CT_HOSTNAME)"
+  log "updating existing container $CTID ($CT_HOSTNAME), data and config are kept"
   [[ "$(pct status "$CTID")" == "status: running" ]] || pct start "$CTID"
 else
   CTID="${CTID:-$(pvesh get /cluster/nextid)}"
@@ -115,7 +119,7 @@ log "container IP: $ip"
 # --- 4. Packages, user, files ----------------------------------------------
 if [[ -z "$existing" ]]; then
   log "installing ffmpeg and avahi (this takes a minute)"
-  pct exec "$CTID" -- bash -c "export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ffmpeg avahi-daemon ca-certificates curl >/dev/null"
+  pct exec "$CTID" -- bash -c "export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 LANG=C.UTF-8; apt-get update -qq && apt-get install -y -qq ffmpeg avahi-daemon ca-certificates curl >/dev/null"
   pct exec "$CTID" -- bash -c "id touchhub >/dev/null 2>&1 || useradd --system --home /var/lib/touchhub --shell /usr/sbin/nologin touchhub"
 fi
 

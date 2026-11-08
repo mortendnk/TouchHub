@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 func TestStreamProxyPassthroughAndPlaylist(t *testing.T) {

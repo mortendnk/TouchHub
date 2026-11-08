@@ -9,12 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 // StreamProxy serves /stream/{id}. Speakers only speak plain HTTP and
@@ -30,6 +31,8 @@ type StreamProxy struct {
 	FFmpeg string // path to ffmpeg, default "ffmpeg"
 	Log    *slog.Logger
 	Client *http.Client
+	// Titles collects ICY StreamTitles of the streams being proxied.
+	Titles *TitleBoard
 }
 
 // Mount registers the route.
@@ -100,8 +103,11 @@ func (p *StreamProxy) passthrough(w http.ResponseWriter, r *http.Request, target
 
 	req.Header.Set("User-Agent", "TouchHub/1.0")
 
-	if v := r.Header.Get("Icy-MetaData"); v != "" {
-		req.Header.Set("Icy-MetaData", v)
+	// Always ask for in-band metadata so TouchHub knows the current title;
+	// it is stripped again if the speaker did not ask for it.
+	speakerWantsMeta := r.Header.Get("Icy-MetaData") == "1"
+	if p.Titles != nil || speakerWantsMeta {
+		req.Header.Set("Icy-MetaData", "1")
 	}
 
 	resp, err := p.client().Do(req)
@@ -115,8 +121,14 @@ func (p *StreamProxy) passthrough(w http.ResponseWriter, r *http.Request, target
 		return fmt.Errorf("%w: status %d, content-type %q", errUpstream, resp.StatusCode, ct)
 	}
 
+	metaint, _ := strconv.Atoi(resp.Header.Get("Icy-Metaint"))
+
 	for k, vs := range resp.Header {
 		lk := strings.ToLower(k)
+		if lk == "icy-metaint" && !speakerWantsMeta {
+			continue
+		}
+
 		if strings.HasPrefix(lk, "icy-") || lk == "content-type" {
 			for _, v := range vs {
 				w.Header().Add(k, v)
@@ -131,9 +143,19 @@ func (p *StreamProxy) passthrough(w http.ResponseWriter, r *http.Request, target
 		return nil
 	}
 
-	log.Info("stream start", "mode", "passthrough", "content_type", ct)
+	log.Info("stream start", "mode", "passthrough", "content_type", ct, "metaint", metaint)
 
-	n, err := copyFlush(w, resp.Body)
+	var body io.Reader = resp.Body
+	if metaint > 0 {
+		stationID := chi.URLParam(r, "id")
+		body = newICYReader(resp.Body, metaint, speakerWantsMeta, func(t string, ok bool) {
+			if p.Titles != nil {
+				p.Titles.observe(stationID, t, ok)
+			}
+		})
+	}
+
+	n, err := copyFlush(w, body)
 	log.Info("stream end", "bytes", n, "err", err)
 
 	return nil

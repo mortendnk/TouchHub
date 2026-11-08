@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdegn/touchhub/server/internal/api"
-	"github.com/mdegn/touchhub/server/internal/app"
-	"github.com/mdegn/touchhub/server/internal/config"
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/app"
+	"github.com/mortendnk/touchhub/server/internal/config"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/fakedevice"
 )
 
 func run(t *testing.T, args ...string) string {
@@ -136,5 +136,76 @@ func TestRemoteMigrateViaAPI(t *testing.T) {
 
 	if !strings.Contains(out.String(), "Status: succeeded") || d.Snapshot().Runtime.Marge != cfg.PublicURL {
 		t.Fatalf("output:\n%s\nruntime=%+v", out.String(), d.Snapshot().Runtime)
+	}
+}
+
+func TestControlCommandsViaAPI(t *testing.T) {
+	d := startFake(t, fakedevice.Config{Model: "ST20", Name: "Esszimmer"})
+
+	dir, err := os.MkdirTemp("", "touchhub-cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	cfg := config.Default()
+	cfg.DataDir = dir
+	cfg.PublicURL = "http://192.168.178.10:8000"
+
+	a, err := app.New(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+
+	key, err := api.EnsureAPIKey(context.Background(), a.Store)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub := httptest.NewServer(a.Router())
+	defer hub.Close()
+
+	flags := []string{"--api", hub.URL, "--api-key", key}
+	cmd := func(args ...string) string {
+		t.Helper()
+
+		// Flags of a subcommand follow its name; arguments come last.
+		n := 1
+		if args[0] == "preset" || args[0] == "station" || args[0] == "devices" || args[0] == "group" || args[0] == "system" {
+			n = 2
+		}
+
+		all := append(append(append([]string{}, args[:n]...), flags...), args[n:]...)
+
+		return run(t, all...)
+	}
+
+	if out := cmd("devices", "add", d.HTTPAddr()); !strings.Contains(out, "Esszimmer") {
+		t.Fatalf("devices add:\n%s", out)
+	}
+
+	if out := cmd("volume", "esszimmer", "42"); !strings.Contains(out, "volume 42") {
+		t.Fatalf("volume:\n%s", out)
+	}
+
+	var st api.StationView
+	if err := json.Unmarshal([]byte(cmd("station", "add", "--json", "--name", "Test FM", "http://example.invalid/test")), &st); err != nil || st.ID == "" {
+		t.Fatalf("station add: %v %+v", err, st)
+	}
+
+	cmd("preset", "set", "Esszimmer", "3", st.ID)
+
+	if out := cmd("preset", "list", "Esszimmer"); !strings.Contains(out, "Test FM") || !strings.Contains(out, st.ID) {
+		t.Fatalf("preset list:\n%s", out)
+	}
+
+	if out := cmd("power", "Esszimmer", "off"); !strings.Contains(out, "standby") {
+		t.Fatalf("power off:\n%s", out)
+	}
+
+	if out := cmd("system", "health"); !strings.Contains(out, "1/1 devices online") {
+		t.Fatalf("health:\n%s", out)
 	}
 }

@@ -1,7 +1,7 @@
 // Package version carries build metadata injected via -ldflags.
 package version
 
-// Set at build time: -ldflags "-X github.com/mdegn/touchhub/server/internal/version.Version=v1.2.3".
+// Set at build time: -ldflags "-X github.com/mortendnk/touchhub/server/internal/version.Version=v1.2.3".
 var (
 	Version = "dev"
 	Commit  = "none"

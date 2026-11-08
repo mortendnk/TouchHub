@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdegn/touchhub/server/internal/devices"
-	"github.com/mdegn/touchhub/server/internal/fakedevice"
-	"github.com/mdegn/touchhub/server/internal/store"
+	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/fakedevice"
+	"github.com/mortendnk/touchhub/server/internal/store"
 )
 
 const hubBase = "http://192.168.178.10:8000"

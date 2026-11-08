@@ -1,4 +1,4 @@
-module github.com/mdegn/touchhub/server
+module github.com/mortendnk/touchhub/server
 
 go 1.27.3
 

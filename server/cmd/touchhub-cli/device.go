@@ -8,7 +8,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/mdegn/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/devices"
 )
 
 func deviceCommand() *cli.Command {

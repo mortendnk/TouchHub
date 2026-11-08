@@ -6,7 +6,8 @@ coverage.*
 
 # web
 server/web/node_modules/
-server/web/dist/
+server/web/dist/*
+!server/web/dist/.keep
 
 # android
 android/.gradle/
@@ -29,3 +30,6 @@ android/keystore.properties
 # local firmware packages and vendor files (never commit)
 /_own/
 /dist/
+
+# local tool config
+.claude/
