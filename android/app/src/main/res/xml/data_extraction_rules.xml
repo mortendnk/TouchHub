@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The API key must not travel to cloud backups or other devices. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/touchhub.preferences_pb" />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/touchhub.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

@@ -39,6 +39,7 @@ type Server struct {
 	Store     *store.Store
 	Engine    *migrate.Engine
 	Scenes    *automation.Runner
+	Backups   *automation.Backups
 	Devices   *devices.Manager
 	Hub       *events.Hub
 	Radio     *media.RadioBrowser
@@ -136,7 +137,13 @@ func (s *Server) Mount(r chi.Router) {
 			r.Get("/migration/runs/{id}", s.migrationRun)
 			r.Get("/backups", s.listBackups)
 
+			r.Get("/timers", s.listTimers)
+			r.Post("/timers", s.createTimer)
+			r.Delete("/timers/{id}", s.deleteTimer)
+
 			r.Get("/system/health", s.systemHealth)
+			r.Post("/system/backup", s.systemBackup)
+			r.Get("/system/backups", s.systemBackups)
 			r.Get("/system/logs", s.systemLogs)
 			r.Post("/system/apikey/rotate", s.rotateAdminKey)
 			r.Get("/apikeys", s.listAPIKeys)

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- Google Assistant App Action: "Spiele Preset 3 im Esszimmer" -->
+    <capability
+        android:name="custom.actions.intent.PLAY_PRESET"
+        app:queryPatterns="@array/play_preset_queries">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.mortendnk.touchhub.MainActivity"
+            android:targetPackage="io.github.mortendnk.touchhub">
+            <url-template android:value="touchhub://preset/{number}?device={device}" />
+            <parameter android:name="number" android:key="number" android:mimeType="https://schema.org/Number" />
+            <parameter android:name="device" android:key="device" android:mimeType="https://schema.org/Text" />
+        </intent>
+    </capability>
+
+    <shortcut
+        android:shortcutId="radio"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_radio"
+        android:shortcutShortLabel="@string/nav_radio">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="touchhub://open/radio"
+            android:targetClass="io.github.mortendnk.touchhub.MainActivity"
+            android:targetPackage="io.github.mortendnk.touchhub" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="tv_mode"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tv"
+        android:shortcutShortLabel="@string/shortcut_tv_mode">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="touchhub://scene/TV-Modus"
+            android:targetClass="io.github.mortendnk.touchhub.MainActivity"
+            android:targetPackage="io.github.mortendnk.touchhub" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="preset1"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_radio"
+        android:shortcutShortLabel="@string/shortcut_preset1">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="touchhub://preset/1"
+            android:targetClass="io.github.mortendnk.touchhub.MainActivity"
+            android:targetPackage="io.github.mortendnk.touchhub" />
+    </shortcut>
+</shortcuts>

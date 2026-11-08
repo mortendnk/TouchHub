@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v2"
 
@@ -121,6 +122,7 @@ func proCommands() []*cli.Command {
 			},
 		},
 		sceneCommand(),
+		timerCommand(),
 	}
 }
 
@@ -210,4 +212,81 @@ func resolveScene(c *cli.Context, ref string) (int64, error) {
 	}
 
 	return 0, fmt.Errorf("no scene %q", ref)
+}
+
+func timerCommand() *cli.Command {
+	return &cli.Command{
+		Name: "timer", Usage: "sleep timers and alarms",
+		Subcommands: []*cli.Command{
+			{
+				Name: "list", Flags: apiFlags(),
+				Action: func(c *cli.Context) error {
+					var list []store.Timer
+					if err := call(c, http.MethodGet, "/timers", nil, &list); err != nil {
+						return err
+					}
+
+					return show(c, list, func(w io.Writer) {
+						for _, t := range list {
+							if t.Kind == "sleep" && t.At != nil {
+								fmt.Fprintf(w, "%d\tsleep\t%s\toff at %s\n", t.ID, t.DeviceID, t.At.Local().Format("15:04"))
+								continue
+							}
+
+							fmt.Fprintf(w, "%d\talarm\t%s\t%s days %v preset %d\n", t.ID, t.DeviceID, t.Time, t.Days, t.Preset)
+						}
+					})
+				},
+			},
+			{
+				Name: "sleep", Usage: "switch a device off in N minutes", ArgsUsage: "<device> <minutes>", Flags: apiFlags(),
+				Action: func(c *cli.Context) error {
+					d, err := resolveDevice(c, c.Args().First())
+					if err != nil {
+						return err
+					}
+
+					m, err := strconv.Atoi(c.Args().Get(1))
+					if err != nil || m < 1 {
+						return fmt.Errorf("minutes must be a positive number")
+					}
+
+					at := time.Now().Add(time.Duration(m) * time.Minute)
+
+					return call(c, http.MethodPost, "/timers", store.Timer{Kind: "sleep", DeviceID: d.DeviceID, At: &at}, nil)
+				},
+			},
+			{
+				Name: "alarm", Usage: "play a preset at a time of day", ArgsUsage: "<device> <HH:MM>",
+				Flags: append(apiFlags(),
+					&cli.IntFlag{Name: "preset", Value: 1},
+					&cli.IntFlag{Name: "volume", Value: 20},
+					&cli.StringFlag{Name: "days", Value: "1,2,3,4,5", Usage: "1=Monday .. 7=Sunday"},
+				),
+				Action: func(c *cli.Context) error {
+					d, err := resolveDevice(c, c.Args().First())
+					if err != nil {
+						return err
+					}
+
+					var days []int
+
+					for _, p := range strings.Split(c.String("days"), ",") {
+						if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+							days = append(days, n)
+						}
+					}
+
+					vol := c.Int("volume")
+					t := store.Timer{Kind: "alarm", DeviceID: d.DeviceID, Time: c.Args().Get(1), Days: days, Preset: c.Int("preset"), Volume: &vol}
+
+					return call(c, http.MethodPost, "/timers", t, nil)
+				},
+			},
+			{
+				Name: "delete", ArgsUsage: "<timer-id>", Flags: apiFlags(),
+				Action: func(c *cli.Context) error { return call(c, http.MethodDelete, "/timers/"+c.Args().First(), nil, nil) },
+			},
+		},
+	}
 }

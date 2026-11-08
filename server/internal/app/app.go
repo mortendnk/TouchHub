@@ -40,6 +40,8 @@ type App struct {
 	Streams   *media.StreamProxy
 	Radio     *media.RadioBrowser
 	Devices   *devices.Manager
+	Scenes    *automation.Runner
+	Backups   *automation.Backups
 	Started   time.Time
 }
 
@@ -117,6 +119,9 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		a.Devices.DiscoverInterval = -1
 	}
 
+	a.Scenes = &automation.Runner{Devices: a.Devices, Store: st, PublicURL: public, MaxVolume: cfg.Safety.MaxVolume, Log: log}
+	a.Backups = &automation.Backups{Store: st, DataDir: cfg.DataDir, Log: log.With("component", "backup")}
+
 	// A new ICY title changes now playing of every speaker on that station.
 	prev := titles.OnChange
 	titles.OnChange = func(stationID, title string) {
@@ -140,6 +145,8 @@ func (a *App) Start(ctx context.Context) error {
 	}
 
 	go a.Devices.KeepGroups(ctx, 30*time.Second)
+	go (&automation.Scheduler{Store: a.Store, Runner: a.Scenes, Location: a.Config.Location(), Log: a.Log.With("component", "timers")}).Run(ctx)
+	go a.Backups.Nightly(ctx, a.Config.Location())
 
 	return nil
 }
@@ -158,8 +165,8 @@ func (a *App) Router() http.Handler {
 	})
 
 	(&api.Server{
-		Scenes: &automation.Runner{Devices: a.Devices, Store: a.Store, PublicURL: a.PublicURL, MaxVolume: a.Config.Safety.MaxVolume, Log: a.Log},
-		Store:  a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
+		Scenes: a.Scenes, Backups: a.Backups,
+		Store: a.Store, Engine: a.Engine, Devices: a.Devices, Hub: a.Hub, Radio: a.Radio, Streams: a.Streams,
 		PublicURL: a.PublicURL, ArtDir: filepath.Join(a.Config.DataDir, "art"), Logs: a.Logs,
 		Version: version.String(), Started: a.Started, Log: a.Log,
 		MaxVolume: a.Config.Safety.MaxVolume, MaxVolumeStep: a.Config.Safety.MaxVolumeStep,

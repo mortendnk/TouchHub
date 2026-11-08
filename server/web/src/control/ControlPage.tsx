@@ -9,6 +9,7 @@ import { Presets } from "./Presets";
 import { Radio } from "./Radio";
 import { Scenes } from "./Scenes";
 import { Soundbar } from "./Soundbar";
+import { Timers } from "./Timers";
 
 export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigate: (to: string) => void }) {
   const { t } = useT();
@@ -52,6 +53,7 @@ export function ControlPage({ deviceId, navigate }: { deviceId?: string; navigat
           <div className="flex min-w-0 flex-col gap-4">
             <Radio device={current} />
             <Scenes />
+            <Timers device={current} />
             <Groups />
           </div>
         </div>

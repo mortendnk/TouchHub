@@ -148,6 +148,20 @@ var migrations = []string{
 		actions    TEXT NOT NULL DEFAULT '[]', -- JSON array of scene actions
 		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);`,
+	// 4: sleep timers and alarms
+	`CREATE TABLE timers (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		kind       TEXT NOT NULL,              -- sleep | alarm
+		device_id  TEXT NOT NULL,
+		at         TIMESTAMP,                  -- sleep
+		time       TEXT NOT NULL DEFAULT '',   -- alarm HH:MM
+		days       TEXT NOT NULL DEFAULT '[]', -- alarm ISO weekdays
+		preset     INTEGER NOT NULL DEFAULT 0,
+		station_id TEXT NOT NULL DEFAULT '',
+		volume     INTEGER,
+		enabled    INTEGER NOT NULL DEFAULT 1,
+		last_fired TIMESTAMP
+	);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

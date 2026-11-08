@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -46,6 +47,10 @@ type Config struct {
 		// jumps are cut to this step. 0 disables the limit.
 		MaxVolumeStep int `yaml:"max_volume_step"`
 	} `yaml:"safety"`
+
+	// TimeZone for alarms and the nightly backup, e.g. Europe/Berlin.
+	// Empty means the system time zone.
+	TimeZone string `yaml:"time_zone"`
 
 	Discovery struct {
 		// Disabled stops the periodic SSDP/mDNS search; devices can still
@@ -97,6 +102,7 @@ func Load(path string) (Config, error) {
 		"TOUCHHUB_DATA_DIR":   &c.DataDir,
 		"TOUCHHUB_LOG_LEVEL":  &c.Log.Level,
 		"TOUCHHUB_FFMPEG":     &c.Media.FFmpeg,
+		"TOUCHHUB_TIME_ZONE":  &c.TimeZone,
 	} {
 		if v := os.Getenv(env); v != "" {
 			*dst = v
@@ -114,6 +120,12 @@ func Load(path string) (Config, error) {
 func (c Config) Validate() error {
 	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
 		return fmt.Errorf("listen %q: %w", c.Listen, err)
+	}
+
+	if c.TimeZone != "" {
+		if _, err := time.LoadLocation(c.TimeZone); err != nil {
+			return fmt.Errorf("time_zone %q: %w", c.TimeZone, err)
+		}
 	}
 
 	if c.PublicURL != "" {
@@ -172,4 +184,17 @@ func FirstPrivateIPv4() string {
 	}
 
 	return ""
+}
+
+// Location returns the configured time zone (system zone if unset).
+func (c Config) Location() *time.Location {
+	if c.TimeZone == "" {
+		return time.Local
+	}
+
+	if l, err := time.LoadLocation(c.TimeZone); err == nil {
+		return l
+	}
+
+	return time.Local
 }

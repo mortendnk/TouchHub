@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Phase 5: Android app
+- Kotlin/Compose app (`android/`) with direct mode (speakers' own API, SSDP/mDNS discovery, zones, UPnP playback) and server mode (live events), automatic fallback to direct control when the server is away.
+- Speakers, radio, scenes/groups/alarms and manage screens; onboarding by mDNS and QR code; Wi-Fi setup of new speakers; play files from the phone.
+- Media3 session (notification, lock screen, headset, volume keys, Wear, Android Auto browsing and voice search), Glance widgets (now playing, presets, scenes), quick settings tile, app shortcuts and an Assistant App Action, share target.
+- Material You, edge-to-edge, predictive back, list-detail layout on tablets, German and English.
+- Tests: parser and API client tests, Robolectric UI tests (including the volume slider safety rule) and Roborazzi screenshots; lint clean; R8 release build, signed with a local keystore.
+- Server: sleep timers and alarms (`/timers`), nightly and on-demand system backups with `touchhub-cli system restore`, `time_zone` setting.
+- Web UI: alarms and sleep timer card, QR code to connect the app.
+
 ### Phase 4: ST300 migration and soundbar features
 - Real ST300 migrated (telnet, backup #2), internet radio plays through TouchHub.
 - Migration pairs with TouchHub's own account even if the speaker still reports a foreign one, then waits for the account sync before writing presets. New `migrate presets` / `POST /migration/presets` restores the presets of a backup re-pointed at TouchHub.

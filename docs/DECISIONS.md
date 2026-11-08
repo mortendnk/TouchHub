@@ -85,3 +85,15 @@ The ST300 endpoints for dialog mode (`/audiodspcontrols`, modes listed by the de
 
 ## D28: Scenes
 A scene is a list of per-device actions (power, volume, station, preset, source, audio mode), stored in SQLite and run sequentially; one failing device does not stop the others. Volume is set before content starts and is capped by `safety.max_volume` (the per-request step limit does not apply, a scene is a deliberate setting). `POST /scenes/tv-mode` creates "TV-Modus" from the current devices: every speaker with a TV input switches to `PRODUCT/TV` with dialog mode, all others go to standby. `POST /scenes/{id}/run` with an API key doubles as webhook. Timers and MQTT come later.
+
+## D29: Android app structure
+Kotlin with Compose and Material 3 as the brief asks; Gradle 8.14, AGP 8.13, Kotlin 2.2, compileSdk and targetSdk 36 (newer AndroidX releases already require API 37 and AGP 9, which were too fresh to rely on). The brief lists `:feature:*` modules; the features live as packages in `:app` instead, because they share one `SpeakerRepository` and the extra module boilerplate bought nothing. `:core:model`, `:core:network` and `:core:device` are plain JVM modules, so their tests run without Android. One repository serves UI, widgets, tile and media session: it follows the server's event stream and switches to polling the speakers directly (8090) when the server does not answer, retrying the server every 15 s. Server-only features (radio search, scenes, groups, alarms) are greyed out with a hint in that case.
+
+## D30: Media session without local playback
+The app never plays audio itself. A Media3 `MediaLibraryService` exposes a `SimpleBasePlayer` that mirrors the selected speaker (`DeviceInfo.PLAYBACK_TYPE_REMOTE`), so notification, lock screen, headset buttons, Wear OS, the system volume keys and Android Auto all act on the speaker. Volume keys step by 2; the direct-mode safety limits from D24 apply.
+
+## D31: Timers and backups on the server
+Sleep timers and alarms are stored in SQLite and fired by a scheduler every 15 s in the configured `time_zone` (an alarm rings once per day within 10 minutes of its time, so a short outage does not skip it). Without a server the app schedules sleep timers itself with WorkManager. The server writes a nightly tar.gz (03:30) of a `VACUUM INTO` copy of the database, the device backups and the cloud mirror to `<data_dir>/system-backups`, keeps seven, and `touchhub-cli system restore` brings one back while touchhubd is stopped.
+
+## D32: App setup by QR code
+The web UI creates a client API key named after the date and shows `touchhub://setup?url=<origin>&key=<key>` as QR code (generated in the browser with `qrcode-generator`, MIT). The app scans it with `zxing-android-embedded` (Apache 2.0, no Google Play Services) so the app stays F-Droid compatible.

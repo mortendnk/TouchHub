@@ -727,6 +727,43 @@ paths:
                         detail: { type: string }
         "404": { $ref: "#/components/responses/Error" }
 
+  /timers:
+    get:
+      tags: [scenes]
+      summary: Sleep timers and alarms
+      responses:
+        "200":
+          description: Timers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Timer" }
+    post:
+      tags: [scenes]
+      summary: Create a sleep timer (at) or an alarm (time, days, preset or station, volume)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Timer" }
+      responses:
+        "201":
+          description: Timer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timer" }
+        "400": { $ref: "#/components/responses/Error" }
+  /timers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [scenes]
+      summary: Delete a timer
+      responses:
+        "200": { $ref: "#/components/responses/OK" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /migration/scan:
     post:
       tags: [migration]
@@ -833,6 +870,32 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /system/backup:
+    post:
+      tags: [system]
+      summary: Write a tar.gz backup of database, device backups and cloud mirror now
+      responses:
+        "200":
+          description: Archive written to <data_dir>/system-backups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  file: { type: string }
+  /system/backups:
+    get:
+      tags: [system]
+      summary: Archive names, newest first (nightly at 03:30, seven are kept)
+      responses:
+        "200":
+          description: Names
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
   /system/logs:
     get:
       tags: [system]
@@ -1173,6 +1236,21 @@ components:
             id: { type: integer }
             active: { type: boolean }
             formed: { type: boolean }
+    Timer:
+      type: object
+      required: [kind, device_id]
+      properties:
+        id: { type: integer, readOnly: true }
+        kind: { type: string, enum: [sleep, alarm] }
+        device_id: { type: string }
+        at: { type: string, format: date-time, description: "sleep: when to switch to standby (within 24 h)" }
+        time: { type: string, examples: ["07:00"], description: "alarm: HH:MM in the server time zone" }
+        days: { type: array, items: { type: integer, minimum: 1, maximum: 7 }, description: "alarm: 1 = Monday .. 7 = Sunday, empty = every day" }
+        preset: { type: integer, minimum: 1, maximum: 6 }
+        station_id: { type: string }
+        volume: { type: integer, minimum: 0, maximum: 100 }
+        enabled: { type: boolean, readOnly: true }
+        last_fired: { type: string, format: date-time, readOnly: true }
     Scene:
       type: object
       required: [name, actions]

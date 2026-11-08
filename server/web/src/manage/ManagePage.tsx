@@ -4,6 +4,7 @@ import { Card } from "../ui";
 import { Devices } from "./Devices";
 import { Backups, Migration } from "./Migration";
 import { APIKeys, CustomStream, Logs, Password, SystemInfo } from "./System";
+import { AppSetup } from "./AppSetup";
 
 export function ManagePage() {
   const { t } = useT();
@@ -27,6 +28,7 @@ export function ManagePage() {
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <SystemInfo />
+        <AppSetup />
         <CustomStream />
         <APIKeys />
         <Password />

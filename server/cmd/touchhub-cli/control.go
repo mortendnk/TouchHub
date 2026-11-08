@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v2"
 
 	"github.com/mortendnk/touchhub/server/internal/api"
+	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/config"
 	"github.com/mortendnk/touchhub/server/internal/devices"
 	"github.com/mortendnk/touchhub/server/internal/store"
@@ -675,6 +676,50 @@ func systemCommand() *cli.Command {
 							fmt.Fprintf(w, "%s %-5s %s %v\n", l.Time.Local().Format("15:04:05"), l.Level, l.Message, l.Attrs)
 						}
 					})
+				},
+			},
+			{
+				Name: "backup", Usage: "write a tar.gz backup on the server now", Flags: apiFlags(),
+				Action: func(c *cli.Context) error {
+					var r map[string]any
+					if err := call(c, http.MethodPost, "/system/backup", nil, &r); err != nil {
+						return err
+					}
+
+					fmt.Fprintln(c.App.Writer, r["file"])
+
+					return nil
+				},
+			},
+			{
+				Name: "restore", Usage: "restore a tar.gz backup into the data directory (stop touchhubd first)", ArgsUsage: "<archive>",
+				Flags: append(apiFlags(), &cli.BoolFlag{Name: "yes"}),
+				Action: func(c *cli.Context) error {
+					cfg, err := config.Load(c.String("config"))
+					if err != nil {
+						return err
+					}
+
+					if v := c.String("data-dir"); v != "" {
+						cfg.DataDir = v
+					}
+
+					if conn, err := net.DialTimeout("tcp", "127.0.0.1"+cfg.Listen[strings.LastIndex(cfg.Listen, ":"):], time.Second); err == nil {
+						_ = conn.Close()
+						return fmt.Errorf("touchhubd is running; stop it first (systemctl stop touchhubd)")
+					}
+
+					if !confirm(c, fmt.Sprintf("This replaces the data in %s with %s.", cfg.DataDir, c.Args().First())) {
+						return fmt.Errorf("aborted")
+					}
+
+					if err := automation.Restore(c.Args().First(), cfg.DataDir); err != nil {
+						return err
+					}
+
+					fmt.Fprintln(c.App.Writer, "restored; start touchhubd again (systemctl start touchhubd)")
+
+					return nil
 				},
 			},
 			{
