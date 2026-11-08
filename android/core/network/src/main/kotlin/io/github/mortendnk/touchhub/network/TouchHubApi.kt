@@ -13,8 +13,6 @@ import io.github.mortendnk.touchhub.model.QuietHoursState
 import io.github.mortendnk.touchhub.model.QueueState
 import io.github.mortendnk.touchhub.model.RecentItem
 import io.github.mortendnk.touchhub.model.ScanResult
-import io.github.mortendnk.touchhub.model.Scene
-import io.github.mortendnk.touchhub.model.SceneResult
 import io.github.mortendnk.touchhub.model.SpeakerSettings
 import io.github.mortendnk.touchhub.model.Station
 import io.github.mortendnk.touchhub.model.Timer
@@ -81,7 +79,10 @@ data class HdmiRequest(val assignment: String)
 data class MigrationRequest(val host: String)
 
 @Serializable
-data class TvModeRequest(val name: String? = null)
+data class SpeakersRequest(@SerialName("device_ids") val deviceIds: List<String>)
+
+@Serializable
+data class SpeakersResult(val master: String, @SerialName("device_ids") val deviceIds: List<String> = emptyList())
 
 @Serializable
 data class OkResponse(val ok: Boolean = true)
@@ -97,8 +98,6 @@ data class SettingsRequest(
     @SerialName("start_volume") val startVolume: Int? = null,
 )
 
-@Serializable
-data class HandoffRequest(val to: String)
 
 @Serializable
 data class BluetoothRequest(val action: String)
@@ -154,7 +153,7 @@ interface TouchHubApi {
     @POST("devices/{id}/recents/play") suspend fun playRecent(@Path("id") id: String, @Body body: IndexRequest): Device
     @POST("devices/{id}/notify") suspend fun notify(@Path("id") id: String, @Body body: NotifyRequest): Device
     @POST("devices/{id}/party") suspend fun party(@Path("id") id: String): Device
-    @POST("devices/{id}/handoff") suspend fun handoff(@Path("id") id: String, @Body body: HandoffRequest): Device
+    @POST("devices/{id}/speakers") suspend fun speakers(@Path("id") id: String, @Body body: SpeakersRequest): SpeakersResult
     @POST("devices/{id}/presets/copy") suspend fun copyPresets(@Path("id") id: String, @Body body: CopyPresetsRequest): List<CopyPresetsResult>
 
     @GET("radio/search") suspend fun search(
@@ -175,9 +174,6 @@ interface TouchHubApi {
     @POST("groups/{id}/dissolve") suspend fun dissolveGroup(@Path("id") id: Long): Group
     @POST("groups/{id}/volume") suspend fun groupVolume(@Path("id") id: Long, @Body body: LevelRequest): Group
 
-    @GET("scenes") suspend fun scenes(): List<Scene>
-    @POST("scenes/tv-mode") suspend fun createTvMode(@Body body: TvModeRequest): Scene
-    @POST("scenes/{id}/run") suspend fun runScene(@Path("id") id: Long): SceneResult
 
     @GET("timers") suspend fun timers(): List<Timer>
     @POST("timers") suspend fun createTimer(@Body timer: Timer): Timer

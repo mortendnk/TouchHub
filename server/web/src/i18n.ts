@@ -101,8 +101,7 @@ const de = {
   migrationRevertBose: "Bose-Adressen",
   migrationRestorePresets: "Presets aus dem Backup wiederherstellen",
   migrationVerify: "Erneut prüfen",
-  migrationConfirm:
-    "Der Lautsprecher bekommt die Adressen dieses TouchHub und startet einmal neu. Zum Test wird Preset 1 kurz abgespielt.",
+  migrationConfirm: "Der Lautsprecher bekommt die Adressen dieses TouchHub und startet einmal neu. Zum Test wird Preset 1 kurz abgespielt.",
   migrationRunning: "Läuft, der Lautsprecher startet neu. Das dauert 1 bis 2 Minuten…",
   migrationState: "Zustand",
   migrationMethod: "Methode",
@@ -258,11 +257,13 @@ const de = {
   deviceTools: "Gerät ändern",
   deviceToolsHint: "WLAN wechseln oder auf Werkseinstellungen zurücksetzen. Beides wirkt dauerhaft.",
   wifiChange: "WLAN wechseln",
-  wifiWarning: "Der Lautsprecher verbindet sich danach mit diesem Netz. Mit falschem Passwort bleibt er im bisherigen Netz; ist das neue Netz nicht erreichbar, musst du ihn neu einrichten.",
+  wifiWarning:
+    "Der Lautsprecher verbindet sich danach mit diesem Netz. Mit falschem Passwort bleibt er im bisherigen Netz; ist das neue Netz nicht erreichbar, musst du ihn neu einrichten.",
   wifiConfirm: "Ich habe SSID und Passwort geprüft",
   wifiSent: "WLAN an den Lautsprecher übertragen",
   factoryReset: "Werkseinstellungen",
-  factoryResetWarning: "Löscht Presets, Name, WLAN und Kopplungen. TouchHub sichert vorher Presets und Einstellungen. Danach muss der Lautsprecher neu eingerichtet und migriert werden.",
+  factoryResetWarning:
+    "Löscht Presets, Name, WLAN und Kopplungen. TouchHub sichert vorher Presets und Einstellungen. Danach muss der Lautsprecher neu eingerichtet und migriert werden.",
   factoryResetDone: "Lautsprecher wird zurückgesetzt",
   typeName: "Zum Bestätigen den Namen eintippen",
   firmwareHint: "TouchHub bietet nie von selbst ein Update an. Eine Freigabe gilt für genau ein Gerät und eine Datei.",
@@ -277,7 +278,8 @@ const de = {
   accessoriesBass: "Bassmodul",
   connectedYes: "verbunden",
   connectedNo: "nicht verbunden",
-  accessoriesHint: "Zubehör wird an der Soundbar gekoppelt: Bassmodul bzw. Rücklautsprecher einschalten und die Kopplungstaste am Zubehör drücken (siehe Bose-Anleitung).",
+  accessoriesHint:
+    "Zubehör wird an der Soundbar gekoppelt: Bassmodul bzw. Rücklautsprecher einschalten und die Kopplungstaste am Zubehör drücken (siehe Bose-Anleitung).",
   listen: "Hören",
   rooms: "Räume",
   speaker: "Lautsprecher",
@@ -321,6 +323,12 @@ const de = {
   webhookSent: "Test gesendet an",
   allEvents: "alle Ereignisse",
   more: "Mehr",
+  playsOn: "Spielt auf",
+  speakersHint: "Häkchen setzen: dort spielt es mit. Häkchen weg: dort hört es auf. Auf den Namen tippen: diesen Lautsprecher steuern.",
+  speakersIdle: "Auf den Namen tippen, um den Lautsprecher zu steuern. Häkchen gibt es, sobald etwas läuft.",
+  speakersDone: "Lautsprecher geändert",
+  allSpeakers: "Alle",
+  masterVolumeHint: "Der Regler „Alle“ verschiebt jeden Lautsprecher gleich weit, die Abstände zwischen ihnen bleiben.",
 };
 
 type Dict = typeof de;
@@ -413,8 +421,7 @@ const en: Dict = {
   margeNone: "None",
   lastSeen: "Last seen",
   migration: "Migration",
-  migrationIntro:
-    "Migration points a speaker at this TouchHub. A backup is taken first and you can revert at any time. Firmware is not touched.",
+  migrationIntro: "Migration points a speaker at this TouchHub. A backup is taken first and you can revert at any time. Firmware is not touched.",
   migrationTarget: "Speaker",
   migrationScan: "Check",
   migrationStart: "Migrate",
@@ -467,8 +474,7 @@ const en: Dict = {
   login: "Sign in",
   loginTitle: "Sign in",
   setupTitle: "Set up TouchHub",
-  setupIntro:
-    "Choose an admin password. To prove access, enter the API key the installer printed (or run `touchhub-cli apikey` on the server).",
+  setupIntro: "Choose an admin password. To prove access, enter the API key the installer printed (or run `touchhub-cli apikey` on the server).",
   apiKey: "API key",
   system: "System",
   version: "Version",
@@ -487,7 +493,7 @@ const en: Dict = {
   noTimers: "No alarms or timers.",
   off: "off at",
   appSetup: "Connect the Android app",
-  appSetupIntro: "Creates an API key for the app and shows it as a QR code. In the app choose \"Scan QR code\" during setup.",
+  appSetupIntro: 'Creates an API key for the app and shows it as a QR code. In the app choose "Scan QR code" during setup.',
   appSetupButton: "Create QR code for the app",
   soundbar: "Soundbar",
   dialogMode: "Dialog mode",
@@ -584,7 +590,8 @@ const en: Dict = {
   wifiConfirm: "I checked SSID and password",
   wifiSent: "Wi-Fi sent to the speaker",
   factoryReset: "Factory reset",
-  factoryResetWarning: "Deletes presets, name, Wi-Fi and pairings. TouchHub backs up presets and settings first. Afterwards set the speaker up and migrate it again.",
+  factoryResetWarning:
+    "Deletes presets, name, Wi-Fi and pairings. TouchHub backs up presets and settings first. Afterwards set the speaker up and migrate it again.",
   factoryResetDone: "Speaker is resetting",
   typeName: "Type the name to confirm",
   firmwareHint: "TouchHub never offers an update by itself. An approval covers exactly one device and one file.",
@@ -599,7 +606,8 @@ const en: Dict = {
   accessoriesBass: "Bass module",
   connectedYes: "connected",
   connectedNo: "not connected",
-  accessoriesHint: "Accessories are paired at the soundbar: switch on the bass module or rear speakers and press the pairing button on the accessory (see the Bose manual).",
+  accessoriesHint:
+    "Accessories are paired at the soundbar: switch on the bass module or rear speakers and press the pairing button on the accessory (see the Bose manual).",
   listen: "Listen",
   rooms: "Rooms",
   speaker: "Speaker",
@@ -643,6 +651,12 @@ const en: Dict = {
   webhookSent: "Test sent to",
   allEvents: "all events",
   more: "More",
+  playsOn: "Plays on",
+  speakersHint: "Tick a speaker to play there too, untick it to stop there. Tap a name to control that speaker.",
+  speakersIdle: "Tap a name to control that speaker. Ticks appear once something plays.",
+  speakersDone: "Speakers changed",
+  allSpeakers: "All",
+  masterVolumeHint: "The “All” slider moves every speaker by the same amount and keeps the gaps between them.",
 };
 
 const dicts: Record<Lang, Dict> = { de, en };

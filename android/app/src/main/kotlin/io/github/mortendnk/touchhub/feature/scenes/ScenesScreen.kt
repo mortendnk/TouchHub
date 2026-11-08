@@ -5,15 +5,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -21,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,10 +46,9 @@ import io.github.mortendnk.touchhub.Messages
 import io.github.mortendnk.touchhub.R
 import io.github.mortendnk.touchhub.data.SpeakerRepository
 import io.github.mortendnk.touchhub.model.Group
-import io.github.mortendnk.touchhub.model.Scene
+import io.github.mortendnk.touchhub.model.Device
 import io.github.mortendnk.touchhub.model.Timer
 import io.github.mortendnk.touchhub.network.LevelRequest
-import io.github.mortendnk.touchhub.network.TvModeRequest
 import io.github.mortendnk.touchhub.ui.SafeSlider
 import io.github.mortendnk.touchhub.ui.SectionCard
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,25 +59,37 @@ import javax.inject.Inject
 class ScenesViewModel @Inject constructor(val repo: SpeakerRepository, private val messages: Messages) : ViewModel() {
     val status = repo.status
     val devices = repo.devices
-    val scenes = MutableStateFlow<List<Scene>>(emptyList())
     val groups = MutableStateFlow<List<Group>>(emptyList())
     val timers = MutableStateFlow<List<Timer>>(emptyList())
 
     fun load() = viewModelScope.launch {
         val api = repo.server()?.api ?: return@launch
-        scenes.value = runCatching { api.scenes() }.getOrDefault(emptyList())
         groups.value = runCatching { api.groups() }.getOrDefault(emptyList())
         timers.value = runCatching { api.timers() }.getOrDefault(emptyList())
     }
 
     private fun api() = repo.server()?.api ?: error(SpeakerRepository.NO_SERVER)
 
-    fun run(s: Scene) = messages.run {
-        val r = api().runScene(s.id)
-        messages.show(if (r.ok) "${s.name} ✓" else r.steps.filter { !it.ok }.joinToString { "${it.name}: ${it.detail}" })
-    }
+    fun volume(d: Device, level: Int) = messages.run { repo.setVolume(d.deviceId, level) }
+    fun mute(d: Device) = messages.run { repo.setMute(d.deviceId, !(d.volume?.muted ?: false)) }
 
-    fun createTvMode() = messages.run { api().createTvMode(TvModeRequest()); load() }
+    // Levels when a move of "All" started, so clamping at 0 or 100 does not
+    // eat the gaps while the slider is in use.
+    private var base: Map<String, Int> = emptyMap()
+    private var baseAt = 0L
+
+    /** Moves every speaker by the same amount: the gaps set by hand stay. */
+    fun moveAll(list: List<Device>, level: Int) {
+        val now = System.currentTimeMillis()
+        if (now - baseAt > 2_000) base = list.associate { it.deviceId to (it.volume?.level ?: 0) }
+        baseAt = now
+        val from = base.values.maxOrNull() ?: return
+        list.forEach { d ->
+            val start = base[d.deviceId] ?: d.volume?.level ?: return@forEach
+            val next = (start + level - from).coerceIn(0, 100)
+            if (next != d.volume?.level) volume(d, next)
+        }
+    }
 
     fun apply(g: Group) = messages.run { api().applyGroup(g.id); load() }
     fun dissolve(g: Group) = messages.run { api().dissolveGroup(g.id); load() }
@@ -100,7 +113,6 @@ class ScenesViewModel @Inject constructor(val repo: SpeakerRepository, private v
 @Composable
 fun ScenesScreen(vm: ScenesViewModel = hiltViewModel()) {
     val status by vm.status.collectAsStateWithLifecycle()
-    val scenes by vm.scenes.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
     val timers by vm.timers.collectAsStateWithLifecycle()
     val devices by vm.devices.collectAsStateWithLifecycle()
@@ -109,29 +121,12 @@ fun ScenesScreen(vm: ScenesViewModel = hiltViewModel()) {
 
     LaunchedEffect(status.serverReachable) { vm.load() }
 
-    if (!status.serverReachable) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.needs_server_scenes), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
-
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionCard(title = stringResource(R.string.scenes)) {
-            if (scenes.isEmpty()) Text(stringResource(R.string.no_scenes), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            scenes.forEach { s ->
-                ListItem(
-                    headlineContent = { Text(s.name) },
-                    trailingContent = { Button(onClick = { vm.run(s) }) { Icon(Icons.Outlined.PlayArrow, null); Text(stringResource(R.string.run)) } },
-                )
-            }
-            val hasTv = devices.any { it.profile.has("tv") }
-            if (hasTv && scenes.none { sc -> sc.actions.any { it.source == "PRODUCT" } }) {
-                OutlinedButton(onClick = vm::createTvMode, modifier = Modifier.padding(top = 8.dp)) {
-                    Icon(Icons.Outlined.Tv, null)
-                    Text(stringResource(R.string.create_tv_mode), Modifier.padding(start = 8.dp))
-                }
-            }
+        VolumesCard(devices.filter { it.online && it.volume != null }, vm)
+
+        if (!status.serverReachable) {
+            Text(stringResource(R.string.needs_server_scenes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
         }
 
         SectionCard(title = stringResource(R.string.groups), action = {
@@ -176,6 +171,46 @@ fun ScenesScreen(vm: ScenesViewModel = hiltViewModel()) {
 
     if (newGroup) GroupDialog(devices.map { it.deviceId to it.name }, onDismiss = { newGroup = false }) { n, m, mem -> vm.createGroup(n, m, mem); newGroup = false }
     if (newAlarm) AlarmDialog(devices.map { it.deviceId to it.name }, onDismiss = { newAlarm = false }) { d, time, days, preset, vol -> vm.createAlarm(d, time, days, preset, vol); newAlarm = false }
+}
+
+/** One slider per speaker plus "All", which keeps the gaps between them. */
+@Composable
+private fun VolumesCard(list: List<Device>, vm: ScenesViewModel) {
+    if (list.isEmpty()) return
+    SectionCard(title = stringResource(R.string.volume)) {
+        if (list.size > 1) {
+            VolumeLine(stringResource(R.string.all_speakers), list.maxOf { it.volume?.level ?: 0 }, null, strong = true) { vm.moveAll(list, it) }
+            Text(stringResource(R.string.master_volume_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        list.forEach { d -> VolumeLine(d.name, d.volume?.level ?: 0, d, vm = vm) { vm.volume(d, it) } }
+    }
+}
+
+@Composable
+private fun VolumeLine(name: String, level: Int, d: Device?, strong: Boolean = false, vm: ScenesViewModel? = null, onCommit: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            name,
+            style = if (strong) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            color = if (d != null && d.standby) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.width(104.dp),
+        )
+        if (d != null && vm != null) {
+            val muted = d.volume?.muted == true
+            IconButton(onClick = { vm.mute(d) }, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    if (muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+                    stringResource(if (muted) R.string.unmute else R.string.mute),
+                )
+            }
+        } else {
+            Spacer(Modifier.width(36.dp))
+        }
+        SafeSlider(level, onCommit, "${stringResource(R.string.volume)} $name", Modifier.weight(1f))
+        Text("$level", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(36.dp).padding(start = 6.dp))
+    }
 }
 
 @Composable

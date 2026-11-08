@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Speakers in the player, volume of all rooms
+- Player bar (web) and mini player (app): the speaker menu has a tick per speaker. Tick a second speaker and both play (multiroom zone); remove the tick of the first and only the second keeps playing. Tapping a name still switches the speaker that is controlled. New endpoint `POST /devices/{id}/speakers`.
+- Räume: a volume slider per speaker plus "Alle", which moves every speaker by the same amount and keeps the gaps set by hand.
+- Removed from the interface: scenes (web card, app section, scenes widget, TV mode shortcut), the multiroom card and the handoff dialog on Hören (both done by the speaker menu now), the speaker choice in Musik and Radio (the mini player chooses). The scenes API stays for automations.
+- A station played over UPnP (speaker without radio source) shows its name instead of the stream address.
+- App 0.12.0.
+
 ### App in the web UI's look, fixes
 - Fix: switching quiet hours off in the app failed with "invalid quiet hours" (the app left out fields equal to their defaults); the app now always sends them and the server keeps omitted fields.
 - App 0.11.0: TouchHub colors by default (wallpaper colors stay optional), mini player with speaker choice, transport and drag-only volume above the navigation like the web player bar, speaker choice in Radio and Musik, short tab labels (Hören, Radio, Musik, Räume, Verwalten), bass card instead of a second volume card.

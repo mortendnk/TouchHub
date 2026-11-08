@@ -95,16 +95,6 @@ class MainActivity : ComponentActivity() {
                 val device = awaitDevice(uri.getQueryParameter("device")) ?: return
                 messages.run { repo.togglePlay(device.deviceId) }
             }
-            "scene" -> {
-                val name = uri.pathSegments.firstOrNull() ?: return
-                messages.run {
-                    val c = withTimeoutOrNull(5_000) { while (repo.server() == null) kotlinx.coroutines.delay(200); repo.server() }
-                        ?: error(getString(R.string.needs_server))
-                    val scene = c.api.scenes().firstOrNull { it.name.equals(name, true) } ?: error(getString(R.string.error_no_scene, name))
-                    val res = c.api.runScene(scene.id)
-                    messages.show(if (res.ok) getString(R.string.scene_done, scene.name) else getString(R.string.scene_failed, scene.name))
-                }
-            }
         }
     }
 

@@ -385,3 +385,50 @@ func TestQuietHoursPartialUpdate(t *testing.T) {
 		t.Fatalf("partial update = %+v", q.QuietHours)
 	}
 }
+
+func TestSpeakersJoinAndMove(t *testing.T) {
+	e := newEnv(t)
+	a, b := addBoth(e)
+
+	var st struct {
+		ID string `json:"id"`
+	}
+	e.must("POST", "/stations", map[string]string{"name": "Test FM", "stream_url": "http://example.invalid/test.mp3"}, &st)
+	e.must("POST", "/devices/"+a.DeviceID+"/play", api.PlayRequest{StationID: st.ID}, nil)
+
+	// Check the second speaker: both play as a zone led by the first.
+	var res api.SpeakersResult
+	e.must("POST", "/devices/"+a.DeviceID+"/speakers", api.SpeakersRequest{DeviceIDs: []string{a.DeviceID, b.DeviceID}}, &res)
+
+	if z := e.dev1.Snapshot().Zone; z == nil || len(z.Members) != 1 || z.Members[0].DeviceID != b.DeviceID {
+		t.Fatalf("zone = %+v", z)
+	}
+
+	if res.Master != a.DeviceID || len(res.DeviceIDs) != 2 {
+		t.Fatalf("result = %+v", res)
+	}
+
+	// Uncheck the first: the second keeps playing on its own.
+	e.must("POST", "/devices/"+b.DeviceID+"/speakers", api.SpeakersRequest{DeviceIDs: []string{b.DeviceID}}, &res)
+
+	if res.Master != b.DeviceID || len(res.DeviceIDs) != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+
+	if z := e.dev1.Snapshot().Zone; z != nil && len(z.Members) > 0 {
+		t.Fatalf("zone still formed: %+v", z)
+	}
+
+	if !e.dev1.Snapshot().Standby {
+		t.Fatal("first speaker still on")
+	}
+
+	if p := e.dev2.Snapshot().Playing; p.Source != "LOCAL_INTERNET_RADIO" {
+		t.Fatalf("second plays %+v", p)
+	}
+
+	// No speaker at all is refused.
+	if code := e.do("POST", "/devices/"+b.DeviceID+"/speakers", api.SpeakersRequest{}, nil); code != http.StatusBadRequest {
+		t.Fatalf("empty set: %d", code)
+	}
+}

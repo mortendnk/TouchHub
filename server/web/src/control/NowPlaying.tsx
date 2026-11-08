@@ -1,10 +1,8 @@
-import { ArrowRightLeft, Bluetooth, Pause, Play, Power, Settings, SkipBack, SkipForward } from "lucide-react";
-import { useState } from "react";
-import { sortedDevices, useLive } from "../live";
+import { Bluetooth, Pause, Play, Power, Settings, SkipBack, SkipForward } from "lucide-react";
 import { post, stationArt, type Device } from "../api";
 import { putDevice } from "../live";
 import { useT } from "../i18n";
-import { Card, Dialog, IconButton, StationLogo, run } from "../ui";
+import { Card, IconButton, StationLogo, run } from "../ui";
 import { navigate } from "../session";
 
 // Sources the user can switch to directly. Streaming services and radio are
@@ -30,12 +28,11 @@ export function NowPlaying({ device }: { device: Device }) {
       : np?.station || np?.item_name || np?.track || (np?.source ? sourceLabel(np.source, undefined, t("internetRadio")) : t("nothingPlaying"));
   const subtitle = standby
     ? device.type
-    : np?.stream_title || [np?.artist, np?.track !== title ? np?.track : ""].filter(Boolean).join(" · ") || sourceLabel(np?.source ?? "", undefined, t("internetRadio"));
+    : np?.stream_title ||
+      [np?.artist, np?.track !== title ? np?.track : ""].filter(Boolean).join(" · ") ||
+      sourceLabel(np?.source ?? "", undefined, t("internetRadio"));
   const art = np?.station_id ? stationArt(np.station_id) : np?.art_url;
 
-  const [moving, setMoving] = useState(false);
-  const live = useLive();
-  const others = sortedDevices(live).filter((x) => x.online && x.device_id !== device.device_id);
   const sources = (device.sources ?? []).filter((s) => SWITCHABLE.includes(s.source) && s.status === "READY");
   const btPairable = (device.profile.features ?? []).includes("bluetooth") && !sources.some((s) => s.source === "BLUETOOTH");
 
@@ -43,9 +40,6 @@ export function NowPlaying({ device }: { device: Device }) {
     <Card className="relative">
       {/* Secondary actions in the corner, so the transport row never overflows on a phone. */}
       <div className="absolute top-2 right-2 flex">
-        <IconButton label={t("handoff")} onClick={() => setMoving(true)} disabled={standby} className="bg-transparent!">
-          <ArrowRightLeft size={18} />
-        </IconButton>
         <IconButton label={t("speakerSettings")} onClick={() => navigate(`/speaker/${device.device_id}`)} className="bg-transparent!">
           <Settings size={18} />
         </IconButton>
@@ -94,7 +88,12 @@ export function NowPlaying({ device }: { device: Device }) {
             {sources.map((s) => (
               <button
                 key={s.source + (s.account ?? "")}
-                onClick={() => control(device, "/source", { source: s.source, source_account: s.account })}
+                onClick={() =>
+                  control(device, "/source", {
+                    source: s.source,
+                    source_account: s.account,
+                  })
+                }
                 className={`min-h-9 rounded-full px-3.5 text-sm font-medium transition ${
                   np?.source === s.source ? "bg-accent text-on-accent" : "bg-surface2 hover:brightness-95"
                 }`}
@@ -115,24 +114,6 @@ export function NowPlaying({ device }: { device: Device }) {
           </div>
         )}
       </div>
-      <Dialog open={moving} title={t("handoff")} onClose={() => setMoving(false)}>
-        <p className="mb-3 text-sm text-muted">{t("handoffHint")}</p>
-        <ul className="flex flex-col gap-1">
-          {others.map((o) => (
-            <li key={o.device_id}>
-              <button
-                className="w-full rounded-tile p-3 text-left hover:bg-surface2"
-                onClick={async () => {
-                  setMoving(false);
-                  await control(device, "/handoff", { to: o.device_id });
-                }}
-              >
-                {o.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Dialog>
     </Card>
   );
 }

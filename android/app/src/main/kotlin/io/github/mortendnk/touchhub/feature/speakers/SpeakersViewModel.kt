@@ -101,11 +101,6 @@ class SpeakersViewModel @Inject constructor(
     }
 
     fun party(d: Device) = run { repo.party(d.deviceId) }
-    fun handoff(d: Device, to: Device) = run {
-        repo.server()?.api?.handoff(d.deviceId, io.github.mortendnk.touchhub.network.HandoffRequest(to.deviceId)) ?: error(io.github.mortendnk.touchhub.data.SpeakerRepository.NO_SERVER)
-        repo.refresh(to.deviceId)
-        repo.refresh(d.deviceId)
-    }
     fun startVolume(d: Device, v: Int) = run {
         val s = repo.server()?.api?.changeSettings(d.deviceId, SettingsRequest(startVolume = v)) ?: error(io.github.mortendnk.touchhub.data.SpeakerRepository.NO_SERVER)
         speakerSettings.value = speakerSettings.value + (d.deviceId to s)
@@ -133,10 +128,6 @@ class SpeakersViewModel @Inject constructor(
     fun tone(d: Device, bass: Int? = null, treble: Int? = null) = run { repo.server()?.api?.tone(d.deviceId, ToneRequest(bass, treble)); repo.refresh(d.deviceId) }
     fun levels(d: Device, center: Int? = null, rear: Int? = null) = run { repo.server()?.api?.levels(d.deviceId, LevelsRequest(center, rear)); repo.refresh(d.deviceId) }
     fun cec(d: Device, mode: String) = run { repo.server()?.api?.cec(d.deviceId, CecRequest(mode)); repo.refresh(d.deviceId) }
-
-    // Zones: direct mode forms them on the speakers, the server uses groups.
-    fun formZone(master: Device, members: List<String>) = run { repo.formZone(master.deviceId, members) }
-    fun dissolveZone(master: Device) = run { repo.dissolveZone(master.deviceId) }
 
     /** Sleep timer: on the server when reachable, else on the phone. */
     fun sleep(d: Device, minutes: Int) = run {

@@ -1,28 +1,124 @@
-import { useState } from "react";
-import { Bell, BellRing } from "lucide-react";
-import { post } from "../api";
+import { useRef, useState } from "react";
+import { Bell, BellRing, Volume2, VolumeX } from "lucide-react";
+import { post, type Device } from "../api";
 import { sortedDevices, useLive, useSelected } from "../live";
 import { useT } from "../i18n";
-import { Button, Card, Empty, Field, inputClass, run, toast } from "../ui";
+import { Button, Card, Empty, Field, IconButton, Slider, inputClass, run, toast } from "../ui";
+import { control } from "../control/NowPlaying";
 import { Groups } from "../control/Groups";
-import { Scenes } from "../control/Scenes";
 import { Timers } from "../control/Timers";
 
-// Everything that spans rooms: groups and "play everywhere", scenes,
-// alarms and sleep timers, announcements.
+// Everything that spans rooms: volume of every speaker, groups and "play
+// everywhere", alarms and sleep timers, announcements.
 export function RoomsPage() {
   const d = useSelected();
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
+        <Volumes />
         <Groups device={d} />
-        <Scenes />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {d ? <Timers device={d} /> : null}
         <Announce />
       </div>
+    </div>
+  );
+}
+
+// One slider per speaker plus "All", which moves every speaker by the same
+// amount so the gaps set by hand stay.
+function Volumes() {
+  const { t } = useT();
+  const live = useLive();
+  const devices = sortedDevices(live).filter((x) => x.online && x.volume);
+  // Levels when a drag of "All" started, so clamping at 0 or 100 does not
+  // eat the gaps while the drag lasts.
+  const base = useRef<{ at: number; levels: Record<string, number> }>({
+    at: 0,
+    levels: {},
+  });
+
+  if (devices.length === 0) {
+    return (
+      <Card title={t("volume")}>
+        <Empty>{t("noDevices")}</Empty>
+      </Card>
+    );
+  }
+
+  const top = Math.max(...devices.map((x) => x.volume!.level));
+
+  const moveAll = (level: number) => {
+    const now = Date.now();
+    if (now - base.current.at > 2000) {
+      base.current.levels = Object.fromEntries(devices.map((x) => [x.device_id, x.volume!.level]));
+    }
+    base.current.at = now;
+    const levels = base.current.levels;
+    const from = Math.max(...Object.values(levels));
+    for (const x of devices) {
+      const start = levels[x.device_id] ?? x.volume!.level;
+      const next = Math.min(100, Math.max(0, start + level - from));
+      if (next !== x.volume!.level) control(x, "/volume", { level: next });
+    }
+  };
+
+  return (
+    <Card title={t("volume")}>
+      {devices.length > 1 && (
+        <>
+          <VolumeLine name={t("allSpeakers")} level={top} onCommit={moveAll} strong />
+          <p className="mb-3 text-xs text-muted">{t("masterVolumeHint")}</p>
+        </>
+      )}
+      <ul className="flex flex-col gap-1">
+        {devices.map((x) => (
+          <li key={x.device_id}>
+            <VolumeLine name={x.name} device={x} level={x.volume!.level} onCommit={(level) => control(x, "/volume", { level })} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function VolumeLine({
+  name,
+  device,
+  level,
+  onCommit,
+  strong,
+}: {
+  name: string;
+  device?: Device;
+  level: number;
+  onCommit: (v: number) => void;
+  strong?: boolean;
+}) {
+  const { t } = useT();
+  const muted = device?.volume?.muted;
+  const off = device && (!device.now_playing || device.now_playing.standby);
+  return (
+    <div className="flex items-center gap-2 py-1">
+      <span className={`w-28 shrink-0 truncate text-sm sm:w-36 ${strong ? "font-semibold" : off ? "text-muted" : ""}`}>{name}</span>
+      {device ? (
+        <IconButton
+          label={muted ? t("unmute") : t("mute")}
+          active={muted}
+          onClick={() => control(device, "/volume", { mute: !muted })}
+          className="h-9! w-9! shrink-0"
+        >
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </IconButton>
+      ) : (
+        <span className="w-9 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <Slider label={`${t("volume")} ${name}`} value={level} onCommit={onCommit} />
+      </div>
+      <span className="num w-7 shrink-0 text-right text-sm font-semibold">{level}</span>
     </div>
   );
 }

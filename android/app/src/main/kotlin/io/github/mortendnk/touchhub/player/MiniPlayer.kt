@@ -16,7 +16,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -59,6 +59,7 @@ class PlayerViewModel @Inject constructor(
 ) : ViewModel() {
     val devices = repo.devices
     val current = selection.current
+    val busy = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     fun pick(d: Device) = selection.pick(d.deviceId)
     fun togglePlay(d: Device) = messages.run { repo.togglePlay(d.deviceId) }
@@ -66,6 +67,20 @@ class PlayerViewModel @Inject constructor(
     fun key(d: Device, key: String) = messages.run { repo.key(d.deviceId, key) }
     fun volume(d: Device, level: Int) = messages.run { repo.setVolume(d.deviceId, level) }
     fun mute(d: Device) = messages.run { repo.setMute(d.deviceId, !(d.volume?.muted ?: false)) }
+
+    fun toggleSpeaker(d: Device, id: String, set: List<String>) {
+        val next = if (id in set) set - id else set + id
+        if (next.isEmpty() || busy.value) return
+        busy.value = true
+        messages.run {
+            try {
+                val master = repo.setSpeakers(d.deviceId, next)
+                if (d.deviceId !in next) selection.pick(master)
+            } finally {
+                busy.value = false
+            }
+        }
+    }
 }
 
 /**
@@ -89,7 +104,7 @@ fun MiniPlayer(vm: PlayerViewModel = hiltViewModel()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StationArt(art, if (standby) device.name else title, 44.dp)
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                    SpeakerPicker(compact = true, vm = vm)
+                    SpeakerMenu(vm = vm)
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (standby) {
@@ -122,30 +137,67 @@ fun MiniPlayer(vm: PlayerViewModel = hiltViewModel()) {
     }
 }
 
-/** Choose the speaker the app works with (shared by all screens). */
+/**
+ * Which speakers play: a tick lets a speaker join (multiroom zone), removing
+ * it stops the speaker; removing the leading one moves the playback there.
+ * Tapping a name only switches the speaker the app controls.
+ */
 @Composable
-fun SpeakerPicker(modifier: Modifier = Modifier, compact: Boolean = false, vm: PlayerViewModel = hiltViewModel()) {
+fun SpeakerMenu(vm: PlayerViewModel = hiltViewModel()) {
     val list by vm.devices.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
+    val d = current ?: return
+    val all = list.associateBy { it.deviceId }
+    val set = vm.repo.playSet(d.deviceId, all)
+    val active = d.online && !d.standby
 
-    Box(modifier) {
-        TextButton(onClick = { open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (compact) 0.dp else 12.dp)) {
-            if (!compact) Icon(Icons.Outlined.Speaker, null, Modifier.padding(end = 6.dp))
+    Box {
+        TextButton(onClick = { open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
             Text(
-                current?.name ?: "–",
-                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
-                color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                if (set.size > 1) "${d.name} +${set.size - 1}" else d.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(Icons.Outlined.ArrowDropDown, stringResource(R.string.choose_speaker))
+            Icon(Icons.Outlined.ArrowDropDown, stringResource(R.string.plays_on))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            list.forEach { d ->
+            Text(
+                stringResource(R.string.plays_on),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            Text(
+                stringResource(if (active) R.string.speakers_hint else R.string.speakers_idle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp).width(260.dp),
+            )
+            list.forEach { x ->
+                val on = x.deviceId in set
                 DropdownMenuItem(
-                    text = { Text(if (d.online) d.name else "${d.name} (${stringResource(R.string.offline)})") },
-                    onClick = { vm.pick(d); open = false },
+                    text = {
+                        Text(
+                            if (x.online) x.name else "${x.name} (${stringResource(R.string.offline)})",
+                            color = if (x.deviceId == d.deviceId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = { vm.pick(x); open = false },
+                    trailingIcon = if (active) {
+                        {
+                            Checkbox(
+                                checked = on,
+                                onCheckedChange = { vm.toggleSpeaker(d, x.deviceId, set) },
+                                enabled = x.online && !busy && !(on && set.size == 1),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         }

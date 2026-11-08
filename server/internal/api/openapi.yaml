@@ -768,6 +768,37 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Device" }
         "400": { $ref: "#/components/responses/Error" }
+  /devices/{id}/speakers:
+    parameters:
+      - $ref: "#/components/parameters/DeviceID"
+    post:
+      tags: [devices]
+      summary: Choose every speaker that plays what this speaker plays
+      description: >-
+        Speakers not playing yet join as a multiroom zone. Speakers left out stop.
+        If the leading speaker is left out, the playback moves to the first speaker
+        named and the zone is built around it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_ids]
+              properties:
+                device_ids: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        "200":
+          description: The speaker that leads and all speakers that play
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  master: { type: string }
+                  device_ids: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /radio/search:
     get:
       tags: [stations]

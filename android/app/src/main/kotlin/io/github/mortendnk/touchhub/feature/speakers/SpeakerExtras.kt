@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Speaker
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -95,7 +94,6 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
     val s = all[d.deviceId]
     var aux by remember(s?.auxName) { mutableStateOf(s?.auxName.orEmpty()) }
     var copying by remember { mutableStateOf(false) }
-    var handing by remember { mutableStateOf(false) }
     val others = devices.filter { it.deviceId != d.deviceId && it.online }
     LaunchedEffect(d.deviceId, d.online) { if (d.online) vm.loadSettings(d) }
 
@@ -138,12 +136,6 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
                     Text(stringResource(R.string.party), Modifier.padding(start = 8.dp))
                 }
             }
-            if (server && others.isNotEmpty() && !d.standby) {
-                TextButton(onClick = { handing = true }, enabled = d.online) {
-                    Icon(Icons.Outlined.SwapHoriz, null)
-                    Text(stringResource(R.string.handoff), Modifier.padding(start = 8.dp))
-                }
-            }
             if (server && "tts" in d.profile.features.orEmpty()) {
                 TextButton(onClick = { vm.chime(d) }, enabled = d.online) {
                     Icon(Icons.Outlined.Notifications, null)
@@ -161,21 +153,6 @@ fun SpeakerSettingsCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
                 }
             }
         }
-    }
-
-    if (handing) {
-        AlertDialog(
-            onDismissRequest = { handing = false },
-            title = { Text(stringResource(R.string.handoff)) },
-            text = {
-                Column {
-                    others.forEach { o ->
-                        ListItem(headlineContent = { Text(o.name) }, modifier = Modifier.clickable { vm.handoff(d, o); handing = false })
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { handing = false }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 
     if (copying) {

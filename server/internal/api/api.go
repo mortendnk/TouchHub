@@ -133,6 +133,7 @@ func (s *Server) Mount(r chi.Router) {
 				r.Post("/notify", s.notify)
 				r.Post("/party", s.party)
 				r.Post("/handoff", s.handoff)
+				r.Post("/speakers", s.setSpeakers)
 				r.Post("/presets/copy", s.admin(s.copyPresets))
 				r.Post("/library/play", s.libraryPlay)
 				r.Get("/queue", s.getQueue)

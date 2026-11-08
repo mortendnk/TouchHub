@@ -16,6 +16,7 @@ import (
 
 	"github.com/mortendnk/touchhub/server/internal/automation"
 	"github.com/mortendnk/touchhub/server/internal/devices"
+	"github.com/mortendnk/touchhub/server/internal/events"
 	"github.com/mortendnk/touchhub/server/internal/media"
 	"github.com/mortendnk/touchhub/server/internal/store"
 )
@@ -660,77 +661,289 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.control(w, r, func(ctx context.Context, id string, from devices.State) error {
-		to, err := s.Devices.Get(req.To)
-		if err != nil {
-			return err
-		}
-
-		if to.DeviceID == id {
-			return fmt.Errorf("%w: choose another speaker", errBadRequest)
-		}
-
-		s.Devices.Touch(to.DeviceID)
-
-		tc, err := s.Devices.Client(to.DeviceID)
-		if err != nil {
-			return err
-		}
-
-		fc, err := s.Devices.Client(id)
-		if err != nil {
-			return err
-		}
-
-		// Same loudness on the new speaker, within the safety rules.
-		if from.Volume != nil {
-			_ = tc.SetVolume(s.safeVolume(ctx, to, from.Volume.Level))
-		}
-
-		if s.Player.Active(id) {
-			if err := s.Player.Move(ctx, id, to.DeviceID); err != nil {
-				return err
-			}
-		} else {
-			np, err := fc.GetNowPlaying()
-			if err != nil {
-				return err
-			}
-
-			switch {
-			case np.Source == "STANDBY":
-				return fmt.Errorf("%w: %s plays nothing", errBadRequest, from.Name)
-			case np.Source == "AUX" || np.Source == "BLUETOOTH" || np.Source == "PRODUCT":
-				return fmt.Errorf("%w: an input of %s cannot move to another speaker (use a group instead)", errBadRequest, from.Name)
-			case np.ContentItem == nil || np.ContentItem.Location == "":
-				return fmt.Errorf("%w: this source cannot be moved", errBadRequest)
-			}
-
-			// Speakers without internet radio source play the stream proxy
-			// over UPnP instead.
-			rs, isStation := media.ResolveForeignStation(np.ContentItem.Location)
-
-			switch {
-			case np.Source == "LOCAL_INTERNET_RADIO" && isStation && !hasInternetRadio(to):
-				if err := tc.PlayURLViaUPnP(rs.StreamURL); err != nil {
-					return err
-				}
-			default:
-				if err := tc.SelectContentItem(np.ContentItem); err != nil {
-					return err
-				}
-			}
-		}
-
-		if !req.Keep {
-			if np, err := fc.GetNowPlaying(); err == nil && np.Source != "STANDBY" {
-				_ = fc.SendKey("POWER")
-			}
-		}
-
-		s.Devices.Refresh(to.DeviceID)
-
-		return nil
+		return s.moveTo(ctx, id, from, req.To, req.Keep)
 	})
+}
+
+// moveTo plays what speaker id plays on speaker toID, with the same
+// loudness, and switches id off unless keep is set.
+func (s *Server) moveTo(ctx context.Context, id string, from devices.State, toID string, keep bool) error {
+	to, err := s.Devices.Get(toID)
+	if err != nil {
+		return err
+	}
+
+	if to.DeviceID == id {
+		return fmt.Errorf("%w: choose another speaker", errBadRequest)
+	}
+
+	s.Devices.Touch(to.DeviceID)
+
+	tc, err := s.Devices.Client(to.DeviceID)
+	if err != nil {
+		return err
+	}
+
+	fc, err := s.Devices.Client(id)
+	if err != nil {
+		return err
+	}
+
+	// Same loudness on the new speaker, within the safety rules.
+	if from.Volume != nil {
+		_ = tc.SetVolume(s.safeVolume(ctx, to, from.Volume.Level))
+	}
+
+	if s.Player.Active(id) {
+		if err := s.Player.Move(ctx, id, to.DeviceID); err != nil {
+			return err
+		}
+	} else {
+		np, err := fc.GetNowPlaying()
+		if err != nil {
+			return err
+		}
+
+		switch {
+		case np.Source == "STANDBY":
+			return fmt.Errorf("%w: %s plays nothing", errBadRequest, from.Name)
+		case np.Source == "AUX" || np.Source == "BLUETOOTH" || np.Source == "PRODUCT":
+			return fmt.Errorf("%w: an input of %s cannot move to another speaker (play it on both instead)", errBadRequest, from.Name)
+		case np.ContentItem == nil || np.ContentItem.Location == "":
+			return fmt.Errorf("%w: this source cannot be moved", errBadRequest)
+		}
+
+		// Speakers without internet radio source play the stream proxy
+		// over UPnP instead.
+		rs, isStation := media.ResolveForeignStation(np.ContentItem.Location)
+
+		switch {
+		case np.Source == "LOCAL_INTERNET_RADIO" && isStation && !hasInternetRadio(to):
+			if err := tc.PlayURLViaUPnP(rs.StreamURL); err != nil {
+				return err
+			}
+		default:
+			if err := tc.SelectContentItem(np.ContentItem); err != nil {
+				return err
+			}
+		}
+	}
+
+	if !keep {
+		if np, err := fc.GetNowPlaying(); err == nil && np.Source != "STANDBY" {
+			_ = fc.SendKey("POWER")
+		}
+	}
+
+	s.Devices.Refresh(to.DeviceID)
+
+	return nil
+}
+
+// ---- choose the speakers that play ----
+
+// SpeakersRequest names every speaker that should play what the speaker in
+// the path plays. Speakers join as a multiroom zone; leaving out the speaker
+// that leads moves the playback to the first one named.
+type SpeakersRequest struct {
+	DeviceIDs []string `json:"device_ids"`
+}
+
+// SpeakersResult names the speaker that now leads the playback and all
+// speakers that play.
+type SpeakersResult struct {
+	Master    string   `json:"master"`
+	DeviceIDs []string `json:"device_ids"`
+}
+
+// zoneOf returns the leading speaker of id's playback and its members.
+func (s *Server) zoneOf(id string) (string, []string) {
+	for _, d := range s.Devices.List() {
+		if d.Zone == nil || d.Zone.Role != "master" {
+			continue
+		}
+
+		var members []string
+
+		in := d.DeviceID == id
+		for _, m := range d.Zone.Members {
+			if m.DeviceID == d.DeviceID {
+				continue
+			}
+
+			members = append(members, m.DeviceID)
+			in = in || m.DeviceID == id
+		}
+
+		if in {
+			return d.DeviceID, members
+		}
+	}
+
+	if st, err := s.Devices.Get(id); err == nil && st.Zone != nil && st.Zone.Role == "member" && st.Zone.Master != "" {
+		return st.Zone.Master, []string{id}
+	}
+
+	return id, nil
+}
+
+func (s *Server) setSpeakers(w http.ResponseWriter, r *http.Request) {
+	var req SpeakersRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+
+	id := chi.URLParam(r, "id")
+	if _, err := s.Devices.Get(id); err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	want := make([]string, 0, len(req.DeviceIDs))
+	for _, d := range req.DeviceIDs {
+		if !slices.Contains(want, d) {
+			want = append(want, d)
+		}
+	}
+
+	if len(want) == 0 {
+		writeError(w, http.StatusBadRequest, errors.New("device_ids must name at least one speaker"))
+		return
+	}
+
+	for _, d := range want {
+		st, err := s.Devices.Get(d)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+
+		if !st.Online {
+			writeError(w, http.StatusConflict, fmt.Errorf("%s is offline", st.Name))
+			return
+		}
+	}
+
+	s.logger().Info("control", "device", id, "action", "speakers", "speakers", want, "remote", clientAddr(r))
+
+	master, err := s.applySpeakers(r.Context(), id, want)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+
+	_, members := s.zoneOf(master)
+	writeJSON(w, http.StatusOK, SpeakersResult{Master: master, DeviceIDs: append([]string{master}, members...)})
+}
+
+func (s *Server) applySpeakers(ctx context.Context, id string, want []string) (string, error) {
+	master, members := s.zoneOf(id)
+
+	mst, err := s.Devices.Get(master)
+	if err != nil {
+		return "", err
+	}
+
+	mc, err := s.Devices.Client(master)
+	if err != nil {
+		return "", err
+	}
+
+	// The leading speaker leaves: end the zone, move the playback to the
+	// first speaker named and build the zone around that one.
+	if !slices.Contains(want, master) {
+		for _, m := range members {
+			if err := mc.RemoveZoneSlave(master, m, s.hostOf(m)); err != nil {
+				return "", fmt.Errorf("remove %s: %w", m, err)
+			}
+		}
+
+		if err := s.moveTo(ctx, master, mst, want[0], false); err != nil {
+			return "", err
+		}
+
+		s.refreshAll(ctx, append([]string{master}, members...))
+
+		master, members = want[0], nil
+
+		if mst, err = s.Devices.RefreshNow(ctx, master); err != nil {
+			return "", err
+		}
+
+		if mc, err = s.Devices.Client(master); err != nil {
+			return "", err
+		}
+	}
+
+	var add, drop []string
+
+	for _, d := range want {
+		if d != master && !slices.Contains(members, d) {
+			add = append(add, d)
+		}
+	}
+
+	for _, m := range members {
+		if !slices.Contains(want, m) {
+			drop = append(drop, m)
+		}
+	}
+
+	for _, d := range drop {
+		if err := mc.RemoveZoneSlave(master, d, s.hostOf(d)); err != nil {
+			return "", fmt.Errorf("remove %s: %w", d, err)
+		}
+	}
+
+	if len(add) > 0 {
+		req := models.NewZoneRequest(master)
+
+		for _, m := range members {
+			if !slices.Contains(drop, m) {
+				req.AddMember(m, s.hostOf(m))
+			}
+		}
+
+		for _, d := range add {
+			st, err := s.Devices.Get(d)
+			if err != nil {
+				return "", err
+			}
+
+			// A joining speaker never starts louder than the leading one.
+			if mst.Volume != nil && st.Volume != nil && st.Volume.Level > mst.Volume.Level {
+				if c, err := s.Devices.Client(d); err == nil {
+					_ = c.SetVolume(s.safeVolume(ctx, st, mst.Volume.Level))
+				}
+			}
+
+			s.Devices.Touch(d)
+			req.AddMember(d, st.Host)
+		}
+
+		if err := mc.SetZone(req); err != nil {
+			return "", fmt.Errorf("setZone on %s: %w", mst.Name, err)
+		}
+	}
+
+	s.refreshAll(ctx, append(append([]string{master}, add...), drop...))
+	s.Hub.Publish(events.Event{Type: events.TypeGroups})
+
+	return master, nil
+}
+
+func (s *Server) hostOf(id string) string {
+	if st, err := s.Devices.Get(id); err == nil {
+		return st.Host
+	}
+
+	return ""
+}
+
+func (s *Server) refreshAll(ctx context.Context, ids []string) {
+	for _, id := range ids {
+		_, _ = s.Devices.RefreshNow(ctx, id)
+	}
 }
 
 // ---- outgoing webhooks ----

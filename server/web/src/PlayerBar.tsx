@@ -1,8 +1,9 @@
-import { Pause, Play, Power, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
-import { stationArt, type Device } from "./api";
-import { selectDevice, sortedDevices, useLive, useSelected } from "./live";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Pause, Play, Power, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { post, stationArt, type Device } from "./api";
+import { playSet, selectDevice, sortedDevices, useLive, useSelected } from "./live";
 import { useT } from "./i18n";
-import { IconButton, Slider, StationLogo } from "./ui";
+import { IconButton, Slider, StationLogo, run, toast } from "./ui";
 import { control, sourceLabel } from "./control/NowPlaying";
 
 // Always visible at the bottom: the current speaker with transport and
@@ -28,19 +29,7 @@ export function PlayerBar() {
         <div className="flex min-w-0 flex-1 items-center gap-3 sm:w-72 sm:flex-none">
           <StationLogo src={art} name={standby ? d.name : title} size={44} />
           <div className="min-w-0 flex-1">
-            <select
-              aria-label={t("speaker")}
-              className="max-w-full truncate bg-transparent text-xs font-semibold text-muted"
-              value={d.device_id}
-              onChange={(e) => selectDevice(e.target.value)}
-            >
-              {devices.map((x) => (
-                <option key={x.device_id} value={x.device_id}>
-                  {x.name}
-                  {x.online ? "" : ` (${t("offline")})`}
-                </option>
-              ))}
-            </select>
+            <SpeakerMenu d={d} devices={devices} />
             <p className="truncate text-sm font-semibold">{title}</p>
             {sub && <p className="truncate text-xs text-muted">{sub}</p>}
           </div>
@@ -95,6 +84,109 @@ function VolumeRow({ d }: { d: Device }) {
         <Slider label={`${t("volume")} ${d.name}`} value={vol?.level ?? 0} onCommit={(level) => control(d, "/volume", { level })} disabled={!vol} />
       </div>
       <span className="num w-7 text-right text-sm font-semibold">{vol?.level ?? "–"}</span>
+    </div>
+  );
+}
+
+// Which speakers play: a tick joins a speaker (multiroom zone), removing the
+// tick stops it there; removing the leading speaker moves the playback.
+// Tapping a name only switches the speaker this page controls.
+function SpeakerMenu({ d, devices }: { d: Device; devices: Device[] }) {
+  const { t } = useT();
+  const live = useLive();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  // The bar's backdrop blur would trap a fixed overlay, so close on any
+  // press outside the menu instead.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  const np = d.now_playing;
+  const active = d.online && !!np && !np.standby;
+  const set = playSet(live, d.device_id);
+  const label = set.length > 1 ? `${d.name} +${set.length - 1}` : d.name;
+
+  const toggle = async (id: string) => {
+    const next = set.includes(id) ? set.filter((x) => x !== id) : [...set, id];
+    if (next.length === 0 || busy) return;
+    setBusy(true);
+    const res = await run(() => post<{ master: string; device_ids: string[] }>(`/devices/${d.device_id}/speakers`, { device_ids: next }));
+    setBusy(false);
+    if (!res) return;
+    if (!res.device_ids.includes(d.device_id)) selectDevice(res.master);
+    toast(t("speakersDone"));
+  };
+
+  return (
+    <div className="relative" ref={box}>
+      <button
+        aria-label={t("playsOn")}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="inline-flex max-w-full items-center gap-0.5 text-xs font-semibold text-muted hover:text-text"
+      >
+        <span className="truncate">{label}</span>
+        <ChevronDown size={14} className="shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-tile border border-line bg-surface p-2 shadow-lg">
+          <p className="label px-2 pt-1">{t("playsOn")}</p>
+          <p className="px-2 pb-2 text-xs text-muted">{active ? t("speakersHint") : t("speakersIdle")}</p>
+          <ul className="flex flex-col">
+            {devices.map((x) => {
+              const on = set.includes(x.device_id);
+              const usable = active && x.online && !busy && !(on && set.length === 1);
+              return (
+                <li key={x.device_id} className="flex items-center gap-1">
+                  <button
+                    className={`min-h-11 min-w-0 flex-1 truncate rounded-tile px-2 text-left text-sm hover:bg-surface2 ${
+                      x.device_id === d.device_id ? "font-semibold text-accent" : ""
+                    } ${x.online ? "" : "opacity-60"}`}
+                    onClick={() => {
+                      selectDevice(x.device_id);
+                      setOpen(false);
+                    }}
+                  >
+                    {x.name}
+                    {x.online ? "" : ` (${t("offline")})`}
+                  </button>
+                  {active && (
+                    <button
+                      role="checkbox"
+                      aria-checked={on}
+                      aria-label={`${t("playsOn")} ${x.name}`}
+                      disabled={!usable}
+                      onClick={() => toggle(x.device_id)}
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile disabled:opacity-40 ${usable ? "hover:bg-surface2" : ""}`}
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-md border-2 ${
+                          on ? "border-accent bg-accent text-on-accent" : "border-line"
+                        }`}
+                      >
+                        {on && <Check size={16} strokeWidth={3} />}
+                      </span>
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

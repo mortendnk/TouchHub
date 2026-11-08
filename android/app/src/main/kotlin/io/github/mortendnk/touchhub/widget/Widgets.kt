@@ -41,7 +41,6 @@ import io.github.mortendnk.touchhub.R
 import io.github.mortendnk.touchhub.Selection
 import io.github.mortendnk.touchhub.data.SpeakerRepository
 import io.github.mortendnk.touchhub.model.Device
-import io.github.mortendnk.touchhub.model.Scene
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -97,7 +96,6 @@ class WidgetAction : ActionCallback {
                 "up" -> repo.stepVolume(id, 2)
                 "down" -> repo.stepVolume(id, -2)
                 "preset" -> repo.playPreset(id, arg.toInt())
-                "scene" -> repo.server()?.api?.runScene(arg.toLong())
             }
         }
     }
@@ -182,32 +180,10 @@ class PresetsWidget : GlanceAppWidget() {
     }
 }
 
-class ScenesWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val scenes: List<Scene> = runCatching { entry(context).repo().server()?.api?.scenes() }.getOrNull().orEmpty()
-        provideContent {
-            GlanceTheme {
-                Frame {
-                    Text(context.getString(R.string.scenes), style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
-                    if (scenes.isEmpty()) Text(context.getString(R.string.no_scenes), style = TextStyle(color = GlanceTheme.colors.onSurface))
-                    scenes.take(4).forEach { s ->
-                        Spacer(GlanceModifier.height(6.dp))
-                        Button(s.name, GlanceModifier.fillMaxWidth(), onClick = act("scene", null, "${s.id}"))
-                    }
-                }
-            }
-        }
-    }
-}
-
 class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
 }
 
 class PresetsWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PresetsWidget()
-}
-
-class ScenesWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = ScenesWidget()
 }

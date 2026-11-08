@@ -9,10 +9,15 @@ interface Snapshot {
   groupsRev: number;
   stationsRev: number;
   migrationsRev: number;
-  scenesRev: number;
 }
 
-let snap: Snapshot = { devices: {}, connected: false, groupsRev: 0, stationsRev: 0, migrationsRev: 0, scenesRev: 0 };
+let snap: Snapshot = {
+  devices: {},
+  connected: false,
+  groupsRev: 0,
+  stationsRev: 0,
+  migrationsRev: 0,
+};
 const listeners = new Set<() => void>();
 
 function set(next: Partial<Snapshot>) {
@@ -57,7 +62,11 @@ function open() {
   };
   sock.onmessage = (m) => {
     try {
-      const e = JSON.parse(m.data as string) as { type: string; device_id?: string; data?: unknown };
+      const e = JSON.parse(m.data as string) as {
+        type: string;
+        device_id?: string;
+        data?: unknown;
+      };
       switch (e.type) {
         case "device.state":
           putDevice(e.data as Device);
@@ -67,9 +76,6 @@ function open() {
           break;
         case "stations.changed":
           set({ stationsRev: snap.stationsRev + 1 });
-          break;
-        case "scenes.changed":
-          set({ scenesRev: snap.scenesRev + 1 });
           break;
         case "migration.finished":
           set({ migrationsRev: snap.migrationsRev + 1 });
@@ -122,6 +128,21 @@ export function selectDevice(id: string) {
     /* storage blocked */
   }
   selListeners.forEach((l) => l());
+}
+
+/**
+ * The speakers that play what speaker id plays: the leading one of its
+ * multiroom zone first, then the members.
+ */
+export function playSet(s: Snapshot, id: string): string[] {
+  for (const d of Object.values(s.devices)) {
+    if (d.zone?.role !== "master") continue;
+    const members = (d.zone.members ?? []).map((m) => m.device_id).filter((m) => m !== d.device_id);
+    if (d.device_id === id || members.includes(id)) return [d.device_id, ...members];
+  }
+  const own = s.devices[id]?.zone;
+  if (own?.role === "member" && own.master) return [own.master, id];
+  return [id];
 }
 
 /** Returns the chosen speaker, else the first online one. */

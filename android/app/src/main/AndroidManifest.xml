@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- touchhub://preset/3?device=Esszimmer, touchhub://scene/TV-Modus, touchhub://play?device=... -->
+            <!-- touchhub://preset/3?device=Esszimmer, touchhub://play?device=... -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -105,12 +105,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_presets" />
-        </receiver>
-        <receiver android:name=".widget.ScenesWidgetReceiver" android:exported="true" android:label="@string/widget_scenes">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scenes" />
         </receiver>
 
         <!-- Hilt workers: the app provides the WorkManager configuration -->

@@ -649,6 +649,16 @@ func (m *Manager) normalizeNowPlaying(np *models.NowPlaying) *NowPlaying {
 				out.ArtURL = st.ImageURL
 			}
 		}
+
+		// A station played over UPnP (speaker without radio source, or
+		// moved there) shows the stream address; name it like the station.
+		if out.StationID == "" {
+			if id, ok := media.StationIDFromStream(ci.Location); ok && m.Store != nil {
+				if st, err := m.Store.GetStation(context.Background(), id); err == nil {
+					out.StationID, out.Station = id, st.Name
+				}
+			}
+		}
 	}
 
 	if out.StationID != "" && m.Titles != nil {

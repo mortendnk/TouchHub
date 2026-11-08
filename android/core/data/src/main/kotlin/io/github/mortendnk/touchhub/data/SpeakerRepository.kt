@@ -310,11 +310,41 @@ class SpeakerRepository @Inject constructor(
         direct(masterId).setZone(masterId, members)
     }
 
-    suspend fun dissolveZone(masterId: String) {
-        val d = byId.value[masterId] ?: return
-        d.zone?.members.orEmpty().filter { it.deviceId != masterId }.forEach {
-            direct(masterId).removeZoneSlave(masterId, it.deviceId, it.ip.orEmpty())
+    /** The speakers that play what [id] plays: the zone's leader first. */
+    fun playSet(id: String, all: Map<String, Device> = byId.value): List<String> {
+        for (d in all.values) {
+            val z = d.zone ?: continue
+            if (z.role != "master") continue
+            val members = z.members.map { it.deviceId }.filter { it != d.deviceId }
+            if (d.deviceId == id || id in members) return listOf(d.deviceId) + members
         }
+        val own = all[id]?.zone
+        if (own?.role == "member" && own.master != null) return listOf(own.master!!, id)
+        return listOf(id)
+    }
+
+    /**
+     * Lets exactly [ids] play what [id] plays: speakers join as a zone,
+     * leaving out the leading one moves the playback (server only).
+     * Returns the speaker that leads afterwards.
+     */
+    suspend fun setSpeakers(id: String, ids: List<String>): String {
+        val now = playSet(id)
+        val c = client
+        val master = if (c != null) {
+            c.api.speakers(id, io.github.mortendnk.touchhub.network.SpeakersRequest(ids)).master
+        } else {
+            val lead = now.first()
+            check(lead in ids) { NO_SERVER }
+            now.drop(1).filter { it !in ids }.forEach { m ->
+                direct(lead).removeZoneSlave(lead, m, byId.value[m]?.host.orEmpty())
+            }
+            val add = ids.filter { it != lead && it !in now }
+            if (add.isNotEmpty()) formZone(lead, now.drop(1).filter { it in ids } + add)
+            lead
+        }
+        (now + ids).distinct().forEach { runCatching { refresh(it) } }
+        return master
     }
 
     suspend fun networkInfo(id: String): Map<String, String> = direct(id).networkInfo()

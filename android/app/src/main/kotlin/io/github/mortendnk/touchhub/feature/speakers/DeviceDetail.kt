@@ -78,7 +78,6 @@ fun DeviceDetail(d: Device, vm: SpeakersViewModel, modifier: Modifier = Modifier
         PresetsCard(d, vm, server)
         if (server) RecentsCard(d, vm)
         if (server && d.pro != null) SoundbarCard(d, vm)
-        ZoneCard(d, vm, server)
         BluetoothCard(d, vm)
         SpeakerSettingsCard(d, vm, server)
         InfoCard(d, vm)
@@ -289,60 +288,6 @@ private fun RangeRow(label: String, r: Range?, onCommit: (Int) -> Unit) {
         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(64.dp))
         SafeSlider(r.value, onCommit, label, Modifier.weight(1f), min = r.min, max = r.max, step = r.step)
         Text("${r.value}", modifier = Modifier.width(40.dp).padding(start = 8.dp))
-    }
-}
-
-@Composable
-private fun ZoneCard(d: Device, vm: SpeakersViewModel, server: Boolean) {
-    val devices by vm.devices.collectAsStateWithLifecycle()
-    val others = devices.filter { it.deviceId != d.deviceId && it.online }
-    if (others.isEmpty()) return
-    val zone = d.zone
-    var picking by remember { mutableStateOf(false) }
-
-    SectionCard(title = stringResource(R.string.multiroom)) {
-        when (zone?.role) {
-            "master" -> {
-                Text(stringResource(R.string.zone_master_of, zone.members.mapNotNull { m -> devices.firstOrNull { it.deviceId == m.deviceId }?.name }.joinToString()))
-                TextButton(onClick = { vm.dissolveZone(d) }) { Text(stringResource(R.string.zone_dissolve)) }
-            }
-            "member" -> Text(stringResource(R.string.zone_member_of, devices.firstOrNull { it.deviceId == zone.master }?.name ?: zone.master.orEmpty()))
-            else -> {
-                if (server) {
-                    Text(stringResource(R.string.zone_server_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { picking = true }) { Text(stringResource(R.string.zone_add)) }
-            }
-        }
-    }
-
-    if (picking) {
-        val chosen = remember { mutableStateOf(setOf<String>()) }
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text(stringResource(R.string.zone_add)) },
-            text = {
-                Column {
-                    others.forEach { o ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                chosen.value = if (o.deviceId in chosen.value) chosen.value - o.deviceId else chosen.value + o.deviceId
-                            }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            androidx.compose.material3.Checkbox(checked = o.deviceId in chosen.value, onCheckedChange = null)
-                            Text(o.name, Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.formZone(d, chosen.value.toList()); picking = false }, enabled = chosen.value.isNotEmpty()) {
-                    Text(stringResource(R.string.zone_form))
-                }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 

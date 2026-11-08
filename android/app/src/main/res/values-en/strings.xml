@@ -6,6 +6,7 @@
     <string name="address">Address</string>
     <string name="alarm_detail">Preset %1$d, volume %2$d</string>
     <string name="alarms">Alarms and timers</string>
+    <string name="all_speakers">All</string>
     <string name="api_key">API key</string>
     <string name="appearance">Appearance</string>
     <string name="auto_off">Auto-off</string>
@@ -35,7 +36,6 @@
     <string name="chime">Play chime</string>
     <string name="chime_all">Chime on all speakers</string>
     <string name="choose_file">Choose file</string>
-    <string name="choose_speaker">Choose speaker</string>
     <string name="clock_24h">24-hour format</string>
     <string name="clock_display">Display clock</string>
     <string name="clock_sync">Set time</string>
@@ -49,16 +49,14 @@
     <string name="copy_presets">Copy presets to other speakers</string>
     <string name="country">Country</string>
     <string name="create">Create</string>
-    <string name="create_tv_mode">Create TV mode</string>
     <string name="delete">Delete</string>
     <string name="device">Device</string>
     <string name="dialog_hint">Clearer voices, e.g. for news and films</string>
     <string name="dialog_mode">Dialog mode</string>
-    <string name="direct_mode_hint">Without a server the app controls the speakers directly: volume, source, playback, presets and zones. Radio search, scenes and alarms need the TouchHub server.</string>
+    <string name="direct_mode_hint">Without a server the app controls the speakers directly: volume, source, playback, presets and zones. Radio search, groups and alarms need the TouchHub server.</string>
     <string name="dissolve">Dissolve</string>
     <string name="dynamic_color">Wallpaper colors (Material You)</string>
     <string name="error_no_device">No speaker found</string>
-    <string name="error_no_scene">No scene \"%1$s\"</string>
     <string name="error_no_wifi">No Wi-Fi</string>
     <string name="favorite_device">Favorite speaker</string>
     <string name="favorites">Favorites</string>
@@ -71,11 +69,11 @@
     <string name="group_members">Other speakers</string>
     <string name="group_volume">Group volume</string>
     <string name="groups">Groups</string>
-    <string name="handoff">Move to another speaker</string>
     <string name="health_devices">%1$d of %2$d speakers online</string>
     <string name="internet_radio">Internet radio</string>
     <string name="ip_address">IP address</string>
     <string name="logs">Log</string>
+    <string name="master_volume_hint">The “All” slider moves every speaker by the same amount and keeps the gaps between them.</string>
     <string name="max_volume">Maximum volume</string>
     <string name="max_volume_hint">The app never sets more than %1$d and raises by at most 20 per step.</string>
     <string name="migrate">Migrate</string>
@@ -88,7 +86,6 @@
     <string name="migration_usb">Telnet and SSH are closed: a USB stick is needed, see docs/MIGRATION.md.</string>
     <string name="model">Model</string>
     <string name="mon">Mo</string>
-    <string name="multiroom">Multiroom</string>
     <string name="music">Music</string>
     <string name="music_empty">This folder is empty.</string>
     <string name="music_folder">TouchHub folder</string>
@@ -107,7 +104,7 @@
     <string name="needs_server">This needs the TouchHub server.</string>
     <string name="needs_server_presets">Putting stations on presets needs the TouchHub server.</string>
     <string name="needs_server_radio">Radio search and favorites need the TouchHub server. Presets play from the speaker screen.</string>
-    <string name="needs_server_scenes">Scenes, groups and alarms need the TouchHub server. Zones can be formed on the speaker screen in direct mode.</string>
+    <string name="needs_server_scenes">Groups, alarms and timers need the TouchHub server.</string>
     <string name="network_info">Network</string>
     <string name="new_alarm">New alarm</string>
     <string name="new_group">New group</string>
@@ -119,7 +116,6 @@
     <string name="no_favorites">No favorites yet. Search for stations and star them.</string>
     <string name="no_groups">No groups yet.</string>
     <string name="no_results">No results.</string>
-    <string name="no_scenes">No scenes yet.</string>
     <string name="offline">Offline</string>
     <string name="onboarding_found">Found on the network</string>
     <string name="onboarding_intro">Connect the app to your TouchHub server. The web UI shows the API key as a QR code under Manage.</string>
@@ -132,6 +128,7 @@
     <string name="play_file">Play a file from this phone</string>
     <string name="play_file_hint">Plays an audio file on the selected speaker. Phone and speaker must share the Wi-Fi.</string>
     <string name="play_on">Play on %1$s</string>
+    <string name="plays_on">Plays on</string>
     <string name="power_off">Switch off</string>
     <string name="power_on">Switch on</string>
     <string name="preset_assign">Put on preset</string>
@@ -159,15 +156,11 @@
     <string name="repeat">Repeat</string>
     <string name="reset_app">Disconnect and set up again</string>
     <string name="result">Result: %1$s</string>
-    <string name="run">Run</string>
     <string name="safety">Safety</string>
     <string name="sat">Sa</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
     <string name="scan_qr">Scan QR code</string>
-    <string name="scene_done">%1$s done</string>
-    <string name="scene_failed">%1$s finished with errors</string>
-    <string name="scenes">Scenes</string>
     <string name="search">Search</string>
     <string name="search_hint">Search stations by name, country or genre.</string>
     <string name="search_placeholder">Station, e.g. BBC Radio 6</string>
@@ -179,7 +172,6 @@
     <string name="share_spotify">Open in Spotify and play on the speaker via Spotify Connect.</string>
     <string name="share_title">Which speaker?</string>
     <string name="shortcut_preset1">Preset 1</string>
-    <string name="shortcut_tv_mode">TV mode</string>
     <string name="shuffle">Shuffle</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_until">%1$s switches off at %2$s</string>
@@ -188,6 +180,8 @@
     <string name="source_tv">TV</string>
     <string name="speaker_settings">Speaker settings</string>
     <string name="speaker_time">Speaker time: %1$s</string>
+    <string name="speakers_hint">Tick a speaker to play there too, untick it to stop there. Tap a name to control that speaker.</string>
+    <string name="speakers_idle">Tap a name to control that speaker. Ticks appear once something plays.</string>
     <string name="standby">Standby</string>
     <string name="start_volume">Start volume</string>
     <string name="start_volume_hint">when switched on at the speaker</string>
@@ -206,20 +200,12 @@
     <string name="widget_now_playing_desc">Station, playback and volume</string>
     <string name="widget_presets">TouchHub: presets</string>
     <string name="widget_presets_desc">The speaker\'s six presets</string>
-    <string name="widget_scenes">TouchHub: scenes</string>
-    <string name="widget_scenes_desc">Run scenes with one tap</string>
     <string name="wifi_password">Wi-Fi password</string>
     <string name="wifi_send">Send to speaker</string>
     <string name="wifi_sent">Sent. The speaker now joins the Wi-Fi.</string>
     <string name="wifi_setup">Put a speaker on Wi-Fi</string>
     <string name="wifi_ssid">Wi-Fi name (SSID)</string>
     <string name="wifi_steps">1. Hold button 2 and volume down on the speaker for 5 seconds until the Wi-Fi light turns amber.\n2. Connect the phone to the Wi-Fi \"Bose SoundTouch …\".\n3. Enter your Wi-Fi name and password here and send.\n4. Switch back to your home Wi-Fi; the speaker shows up after about a minute.</string>
-    <string name="zone_add">Add speakers</string>
-    <string name="zone_dissolve">Dissolve zone</string>
-    <string name="zone_form">Form zone</string>
-    <string name="zone_master_of">Playing with: %1$s</string>
-    <string name="zone_member_of">Follows %1$s</string>
-    <string name="zone_server_hint">Create lasting groups under Scenes.</string>
     <string-array name="play_preset_queries">
         <item>Play preset $number in $device</item>
         <item>Play preset $number on $device</item>

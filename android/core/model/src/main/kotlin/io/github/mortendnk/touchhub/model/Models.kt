@@ -165,27 +165,6 @@ data class Group(
 )
 
 @Serializable
-data class SceneAction(
-    @SerialName("device_id") val deviceId: String,
-    val power: Boolean? = null,
-    val source: String? = null,
-    @SerialName("source_account") val sourceAccount: String? = null,
-    val preset: Int? = null,
-    @SerialName("station_id") val stationId: String? = null,
-    val volume: Int? = null,
-    @SerialName("audio_mode") val audioMode: String? = null,
-)
-
-@Serializable
-data class Scene(val id: Long = 0, val name: String, val actions: List<SceneAction> = emptyList())
-
-@Serializable
-data class SceneStep(@SerialName("device_id") val deviceId: String, val name: String = "", val ok: Boolean, val detail: String? = null)
-
-@Serializable
-data class SceneResult(val ok: Boolean, val steps: List<SceneStep> = emptyList())
-
-@Serializable
 data class Axis(val name: String, val ok: Boolean, val detail: String = "")
 
 @Serializable

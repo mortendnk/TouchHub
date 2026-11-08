@@ -29,18 +29,6 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="tv_mode"
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_tv"
-        android:shortcutShortLabel="@string/shortcut_tv_mode">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:data="touchhub://scene/TV-Modus"
-            android:targetClass="io.github.mortendnk.touchhub.MainActivity"
-            android:targetPackage="io.github.mortendnk.touchhub" />
-    </shortcut>
-
-    <shortcut
         android:shortcutId="preset1"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_radio"

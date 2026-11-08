@@ -7,7 +7,7 @@ web UI (installable as an app) and an Android app.
 - **Cloud emulation**: the speakers' marge, BMX, orion, update and stats endpoints, served locally.
 - **Migration**: telnet, SSH or USB stick; backup first, five-point verification, revert at any time. Firmware is never touched.
 - **Radio**: radio-browser.info search, favorites, a stream proxy for http/https/HLS, song titles from the stream.
-- **Control**: presets, sources, volume with safety limits and night quiet hours, persistent multiroom groups, play everywhere, scenes (TV mode), alarms, sleep timer, ST300 soundbar settings.
+- **Control**: presets, sources, volume with safety limits and night quiet hours, persistent multiroom groups, play everywhere, a speaker menu in the player to add speakers or move playback, alarms, sleep timer, ST300 soundbar settings.
 - **Speaker settings**: Bluetooth pairing, display clock (kept in time), auto-off, AUX name, recently played (TuneIn included), announcements, copy presets, stereo pair, Wi-Fi change, factory reset.
 - **Household access**: on the home network everyone can listen and operate without an account; settings stay with the admin, guests on a guest network need a login.
 - **Automation**: gentle alarms, fading sleep timers, start volume per speaker, outgoing webhooks for Home Assistant and co.

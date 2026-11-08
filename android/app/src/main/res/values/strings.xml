@@ -6,6 +6,7 @@
     <string name="address">Adresse</string>
     <string name="alarm_detail">Preset %1$d, Lautstärke %2$d</string>
     <string name="alarms">Wecker und Timer</string>
+    <string name="all_speakers">Alle</string>
     <string name="api_key">API-Schlüssel</string>
     <string name="app_name" translatable="false">TouchHub</string>
     <string name="appearance">Darstellung</string>
@@ -36,7 +37,6 @@
     <string name="chime">Gong abspielen</string>
     <string name="chime_all">Gong auf allen Lautsprechern</string>
     <string name="choose_file">Datei wählen</string>
-    <string name="choose_speaker">Lautsprecher wählen</string>
     <string name="clock_24h">24-Stunden-Format</string>
     <string name="clock_display">Uhr im Display</string>
     <string name="clock_sync">Uhrzeit stellen</string>
@@ -50,16 +50,14 @@
     <string name="copy_presets">Presets auf andere Lautsprecher kopieren</string>
     <string name="country">Land</string>
     <string name="create">Anlegen</string>
-    <string name="create_tv_mode">TV-Modus anlegen</string>
     <string name="delete">Löschen</string>
     <string name="device">Gerät</string>
     <string name="dialog_hint">Stimmen deutlicher, z. B. für Nachrichten und Filme</string>
     <string name="dialog_mode">Dialogmodus</string>
-    <string name="direct_mode_hint">Ohne Server steuert die App die Boxen direkt: Lautstärke, Quelle, Wiedergabe, Presets abspielen und Zonen. Radio-Suche, Szenen und Wecker brauchen den TouchHub-Server.</string>
+    <string name="direct_mode_hint">Ohne Server steuert die App die Boxen direkt: Lautstärke, Quelle, Wiedergabe, Presets abspielen und Zonen. Radio-Suche, Gruppen und Wecker brauchen den TouchHub-Server.</string>
     <string name="dissolve">Auflösen</string>
     <string name="dynamic_color">Farben vom Hintergrundbild (Material You)</string>
     <string name="error_no_device">Kein Lautsprecher gefunden</string>
-    <string name="error_no_scene">Keine Szene „%1$s“</string>
     <string name="error_no_wifi">Kein WLAN</string>
     <string name="favorite_device">Lieblingsgerät</string>
     <string name="favorites">Favoriten</string>
@@ -72,11 +70,11 @@
     <string name="group_members">Weitere Lautsprecher</string>
     <string name="group_volume">Gruppenlautstärke</string>
     <string name="groups">Gruppen</string>
-    <string name="handoff">Auf anderen Lautsprecher übertragen</string>
     <string name="health_devices">%1$d von %2$d Lautsprechern online</string>
     <string name="internet_radio">Internetradio</string>
     <string name="ip_address">IP-Adresse</string>
     <string name="logs">Protokoll</string>
+    <string name="master_volume_hint">Der Regler „Alle“ verschiebt jeden Lautsprecher gleich weit, die Abstände zwischen ihnen bleiben.</string>
     <string name="max_volume">Maximale Lautstärke</string>
     <string name="max_volume_hint">Die App stellt nie mehr als %1$d ein und erhöht pro Schritt höchstens um 20.</string>
     <string name="migrate">Migrieren</string>
@@ -89,7 +87,6 @@
     <string name="migration_usb">Telnet und SSH sind zu: USB-Stick nötig, siehe docs/MIGRATION.md.</string>
     <string name="model">Modell</string>
     <string name="mon">Mo</string>
-    <string name="multiroom">Multiroom</string>
     <string name="music">Musik</string>
     <string name="music_empty">Dieser Ordner ist leer.</string>
     <string name="music_folder">TouchHub-Ordner</string>
@@ -108,7 +105,7 @@
     <string name="needs_server">Dafür braucht es den TouchHub-Server.</string>
     <string name="needs_server_presets">Sender auf Presets legen geht mit dem TouchHub-Server.</string>
     <string name="needs_server_radio">Radio-Suche und Favoriten brauchen den TouchHub-Server. Presets lassen sich unter Lautsprecher abspielen.</string>
-    <string name="needs_server_scenes">Szenen, Gruppen und Wecker brauchen den TouchHub-Server. Zonen lassen sich im Direktmodus unter Lautsprecher bilden.</string>
+    <string name="needs_server_scenes">Gruppen, Wecker und Timer brauchen den TouchHub-Server.</string>
     <string name="network_info">Netzwerk</string>
     <string name="new_alarm">Neuer Wecker</string>
     <string name="new_group">Neue Gruppe</string>
@@ -120,7 +117,6 @@
     <string name="no_favorites">Noch keine Favoriten. Sender suchen und mit dem Stern merken.</string>
     <string name="no_groups">Noch keine Gruppen.</string>
     <string name="no_results">Keine Treffer.</string>
-    <string name="no_scenes">Noch keine Szenen.</string>
     <string name="offline">Offline</string>
     <string name="onboarding_found">Im Netz gefunden</string>
     <string name="onboarding_intro">Verbinde die App mit deinem TouchHub-Server. Den API-Schlüssel zeigt die Web-UI unter Verwalten als QR-Code.</string>
@@ -133,6 +129,7 @@
     <string name="play_file">Datei vom Handy abspielen</string>
     <string name="play_file_hint">Spielt eine Audiodatei auf dem gewählten Lautsprecher. Handy und Box müssen im selben WLAN sein.</string>
     <string name="play_on">Abspielen auf %1$s</string>
+    <string name="plays_on">Spielt auf</string>
     <string name="power_off">Ausschalten</string>
     <string name="power_on">Einschalten</string>
     <string name="preset_assign">Auf Preset legen</string>
@@ -160,15 +157,11 @@
     <string name="repeat">Wiederholen</string>
     <string name="reset_app">Verbindung trennen und neu einrichten</string>
     <string name="result">Ergebnis: %1$s</string>
-    <string name="run">Starten</string>
     <string name="safety">Sicherheit</string>
     <string name="sat">Sa</string>
     <string name="save">Speichern</string>
     <string name="saved">Gespeichert</string>
     <string name="scan_qr">QR-Code scannen</string>
-    <string name="scene_done">%1$s ausgeführt</string>
-    <string name="scene_failed">%1$s mit Fehlern</string>
-    <string name="scenes">Szenen</string>
     <string name="search">Suchen</string>
     <string name="search_hint">Sender suchen, z. B. nach Name, Land oder Genre.</string>
     <string name="search_placeholder">Sender, z. B. Deutschlandfunk</string>
@@ -180,7 +173,6 @@
     <string name="share_spotify">In Spotify öffnen und über Spotify Connect auf der Box abspielen.</string>
     <string name="share_title">Auf welchem Lautsprecher?</string>
     <string name="shortcut_preset1">Preset 1</string>
-    <string name="shortcut_tv_mode">TV-Modus</string>
     <string name="shuffle">Zufällig</string>
     <string name="sleep_timer">Sleep-Timer</string>
     <string name="sleep_until">%1$s geht aus um %2$s</string>
@@ -189,6 +181,8 @@
     <string name="source_tv">TV</string>
     <string name="speaker_settings">Lautsprecher-Einstellungen</string>
     <string name="speaker_time">Uhrzeit am Lautsprecher: %1$s</string>
+    <string name="speakers_hint">Häkchen setzen: dort spielt es mit. Häkchen weg: dort hört es auf. Auf den Namen tippen: diesen Lautsprecher steuern.</string>
+    <string name="speakers_idle">Auf den Namen tippen, um den Lautsprecher zu steuern. Häkchen gibt es, sobald etwas läuft.</string>
     <string name="standby">Standby</string>
     <string name="start_volume">Einschaltlautstärke</string>
     <string name="start_volume_hint">beim Einschalten am Gerät</string>
@@ -208,20 +202,12 @@
     <string name="widget_now_playing_desc">Sender, Wiedergabe und Lautstärke</string>
     <string name="widget_presets">TouchHub: Presets</string>
     <string name="widget_presets_desc">Die sechs Presets des Lautsprechers</string>
-    <string name="widget_scenes">TouchHub: Szenen</string>
-    <string name="widget_scenes_desc">Szenen mit einem Tipp starten</string>
     <string name="wifi_password">WLAN-Passwort</string>
     <string name="wifi_send">An Lautsprecher senden</string>
     <string name="wifi_sent">Gesendet. Der Lautsprecher verbindet sich jetzt mit dem WLAN.</string>
     <string name="wifi_setup">Lautsprecher ins WLAN bringen</string>
     <string name="wifi_ssid">WLAN-Name (SSID)</string>
     <string name="wifi_steps">1. Am Lautsprecher die Taste 2 und Leiser gleichzeitig 5 Sekunden halten, bis die WLAN-Anzeige gelb leuchtet.\n2. Mit dem Handy das WLAN „Bose SoundTouch …“ verbinden.\n3. Hier WLAN-Name und Passwort eintragen und senden.\n4. Danach wieder ins Heim-WLAN wechseln, der Lautsprecher erscheint nach etwa einer Minute.</string>
-    <string name="zone_add">Lautsprecher dazunehmen</string>
-    <string name="zone_dissolve">Zone auflösen</string>
-    <string name="zone_form">Zone bilden</string>
-    <string name="zone_master_of">Spielt mit: %1$s</string>
-    <string name="zone_member_of">Folgt %1$s</string>
-    <string name="zone_server_hint">Dauerhafte Gruppen legst du unter Szenen an.</string>
     <string-array name="play_preset_queries">
         <item>Spiele Preset $number im $device</item>
         <item>Spiele Preset $number in $device</item>
