@@ -82,8 +82,15 @@ else
     # Read the config first: with pipefail, `pct config | grep -q` fails on
     # SIGPIPE exactly when grep finds the line early.
     cfg="$(pct config "$id" 2>/dev/null || true)"
-    if grep -qx "hostname: $CT_HOSTNAME" <<<"$cfg"; then existing="$id"; break; fi
+    if grep -qix "hostname: $CT_HOSTNAME" <<<"$cfg"; then existing="$id"; break; fi
   done
+  # Any running container that already has TouchHub installed, whatever its
+  # hostname: update it instead of creating a second one.
+  if [[ -z "$existing" ]]; then
+    for id in $(pct list | awk 'NR>1 && $2=="running" {print $1}'); do
+      if pct exec "$id" -- test -f /etc/touchhub/config.yaml 2>/dev/null; then existing="$id"; break; fi
+    done
+  fi
 fi
 
 if [[ -n "$existing" ]]; then
