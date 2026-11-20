@@ -792,6 +792,21 @@ func (m *Manager) DiscoverNow(ctx context.Context) []Found {
 
 // Touch records that TouchHub just controlled the speaker; the start volume
 // then stays out of the way (an alarm or scene sets its own volume).
+// SetName takes a new name into the state right away; /info, where the
+// name comes from, is only read every few minutes.
+func (m *Manager) SetName(id, name string) {
+	md, ok := m.lookup(id)
+	if !ok {
+		return
+	}
+
+	md.mu.Lock()
+	md.state.Name = name
+	md.mu.Unlock()
+
+	m.publishIfChanged(id, md)
+}
+
 func (m *Manager) Touch(id string) {
 	if md, ok := m.lookup(id); ok {
 		md.mu.Lock()

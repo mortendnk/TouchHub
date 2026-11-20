@@ -476,3 +476,24 @@ func TestSpeakersInputLeaderStaysSilent(t *testing.T) {
 		t.Fatalf("volume after tick = %d", v)
 	}
 }
+
+func TestRenameShowsAtOnce(t *testing.T) {
+	e := newEnv(t)
+	a, _ := addBoth(e)
+
+	var st devices.State
+	e.must("POST", "/devices/"+a.DeviceID+"/name", map[string]string{"name": "Küche"}, &st)
+
+	if st.Name != "Küche" {
+		t.Fatalf("name after rename = %q", st.Name)
+	}
+
+	var list []devices.State
+	e.must("GET", "/devices", nil, &list)
+
+	for _, d := range list {
+		if d.DeviceID == a.DeviceID && d.Name != "Küche" {
+			t.Fatalf("listed name = %q", d.Name)
+		}
+	}
+}

@@ -261,6 +261,9 @@ const de = {
     "Der Lautsprecher verbindet sich danach mit diesem Netz. Mit falschem Passwort bleibt er im bisherigen Netz; ist das neue Netz nicht erreichbar, musst du ihn neu einrichten.",
   wifiConfirm: "Ich habe SSID und Passwort geprüft",
   wifiSent: "WLAN an den Lautsprecher übertragen",
+  wifiSentWired:
+    "WLAN übertragen. Der Lautsprecher hängt am Kabel und probiert das WLAN erst ohne Kabel: Kabel abziehen, nach etwa einer Minute sollte er wieder erscheinen. Wenn nicht, Kabel wieder einstecken.",
+  wifiSentSwitching: "WLAN übertragen. Der Lautsprecher wechselt gerade das Netz und ist gleich wieder da.",
   factoryReset: "Werkseinstellungen",
   factoryResetWarning:
     "Löscht Presets, Name, WLAN und Kopplungen. TouchHub sichert vorher Presets und Einstellungen. Danach muss der Lautsprecher neu eingerichtet und migriert werden.",
@@ -589,6 +592,9 @@ const en: Dict = {
   wifiWarning: "The speaker joins this network. With a wrong password it stays on the old one; if the new network is out of reach you have to set it up again.",
   wifiConfirm: "I checked SSID and password",
   wifiSent: "Wi-Fi sent to the speaker",
+  wifiSentWired:
+    "Wi-Fi sent. The speaker is on its cable and only tries Wi-Fi without it: unplug the cable, it should be back in about a minute. If not, plug the cable in again.",
+  wifiSentSwitching: "Wi-Fi sent. The speaker is switching networks and will be back shortly.",
   factoryReset: "Factory reset",
   factoryResetWarning:
     "Deletes presets, name, Wi-Fi and pairings. TouchHub backs up presets and settings first. Afterwards set the speaker up and migrate it again.",

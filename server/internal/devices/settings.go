@@ -48,6 +48,8 @@ type NetworkSettings struct {
 	FrequencyMHz int    `json:"frequency_mhz,omitempty"`
 	IP           string `json:"ip,omitempty"`
 	MAC          string `json:"mac,omitempty"`
+	// Wired: the speaker uses its network cable (no SSID on the interface).
+	Wired bool `json:"wired,omitempty"`
 }
 
 // Component is one firmware component with its version and serial.
@@ -126,7 +128,7 @@ func ReadSettings(ctx context.Context, ep Endpoint, c *client.Client, st State, 
 					continue
 				}
 
-				out.Network = &NetworkSettings{SSID: i.SSID, Signal: i.RSSI, FrequencyMHz: i.Freq / 1000, IP: i.IP, MAC: i.MAC}
+				out.Network = &NetworkSettings{SSID: i.SSID, Signal: i.RSSI, FrequencyMHz: i.Freq / 1000, IP: i.IP, MAC: i.MAC, Wired: i.SSID == ""}
 			}
 		}
 	}
@@ -151,4 +153,31 @@ func ReadSettings(ctx context.Context, ep Endpoint, c *client.Client, st State, 
 	}
 
 	return out
+}
+
+// Wired reports whether the speaker reaches the network by cable: the
+// interface that has an address carries no SSID.
+func Wired(ctx context.Context, ep Endpoint, timeout time.Duration) bool {
+	var ns struct {
+		Devices []struct {
+			Interfaces []struct {
+				IP   string `xml:"bindings>ipv4address"`
+				SSID string `xml:"ssid"`
+			} `xml:"interfaces>interface"`
+		} `xml:"devices>device"`
+	}
+
+	if getXML(ctx, ep, "/netStats", timeout, &ns) != nil {
+		return false
+	}
+
+	for _, d := range ns.Devices {
+		for _, i := range d.Interfaces {
+			if i.IP != "" {
+				return i.SSID == ""
+			}
+		}
+	}
+
+	return false
 }

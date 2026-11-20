@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -150,20 +151,48 @@ func (s *Server) setWiFi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.control(w, r, func(ctx context.Context, id string, _ devices.State) error {
-		ep, err := s.Devices.Endpoint(id)
-		if err != nil {
-			return err
-		}
+	id := chi.URLParam(r, "id")
 
-		body := fmt.Sprintf(`<AddWirelessProfile timeout="30"><profile ssid="%s" password="%s" securityType="%s"></profile></AddWirelessProfile>`,
-			xmlAttr(ssid), xmlAttr(req.Password), sec)
+	ep, err := s.Devices.Endpoint(id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
 
-		// The password is not logged.
-		s.logger().Warn("wifi profile sent", "device", id, "ssid", ssid)
+	s.Devices.Touch(id)
 
-		return devices.PostXML(ctx, ep, "/addWirelessProfile", body, 35*time.Second)
-	})
+	// A speaker on its cable keeps the Wi-Fi radio off and cannot try the
+	// network; it answers late or not at all.
+	wired := devices.Wired(r.Context(), ep, 4*time.Second)
+
+	body := fmt.Sprintf(`<AddWirelessProfile timeout="30"><profile ssid="%s" password="%s" securityType="%s"></profile></AddWirelessProfile>`,
+		xmlAttr(ssid), xmlAttr(req.Password), sec)
+
+	// The password is not logged.
+	s.logger().Warn("wifi profile sent", "device", id, "ssid", ssid, "wired", wired, "remote", clientAddr(r))
+
+	err = devices.PostXML(r.Context(), ep, "/addWirelessProfile", body, 40*time.Second)
+
+	var ne net.Error
+
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, WiFiResult{Status: "joined", Wired: wired})
+	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
+		// No answer: on Wi-Fi the speaker is switching networks, on a cable
+		// it cannot try until the cable is unplugged.
+		s.logger().Info("wifi profile: no answer from the speaker", "device", id, "wired", wired)
+		writeJSON(w, http.StatusAccepted, WiFiResult{Status: "no_answer", Wired: wired})
+	default:
+		writeErr(w, err)
+	}
+}
+
+// WiFiResult tells how the speaker took the new network: joined, or no
+// answer (switching networks, or on a cable that has to be unplugged).
+type WiFiResult struct {
+	Status string `json:"status"`
+	Wired  bool   `json:"wired"`
 }
 
 func xmlAttr(s string) string {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Rename and Wi-Fi fixes
+- Fix: a new speaker name only showed after a restart (the name is read from /info every few minutes); it now shows at once.
+- Wi-Fi change in the web UI: a speaker on its network cable keeps Wi-Fi off and does not answer, which ended in a timeout. TouchHub now detects the cable (no SSID on the active interface, also shown in the speaker settings), sends the profile and explains the next step in the dialog: unplug the cable, the speaker should be back on Wi-Fi in about a minute, otherwise plug it in again. A speaker on Wi-Fi that drops the answer while it switches networks counts as sent, not as an error.
+
 ### Own volumes, steadier app connection
 - Moving playback or adding a speaker no longer copies the volume of the first speaker: every speaker keeps its own level. Only the maximum and quiet hours apply, set before playback and checked again for two seconds after it started (a speaker in standby can ignore a volume set before it wakes). This removes the short loud moment followed by a jump.
 - App 0.12.2: a dropped live connection to the server (Wi-Fi power saving, app in the background) is reconnected quietly up to three times before the app reports the server as away and controls the speakers directly; while away it tries the server again every 5 seconds instead of 15.

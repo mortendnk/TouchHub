@@ -13,11 +13,18 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [sure, setSure] = useState(false);
+  const [note, setNote] = useState("");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => post(`/devices/${device.device_id}/wifi`, { ssid: ssid.trim(), password, confirm: true }))) {
-      toast(t("wifiSent"));
+    const res = await run(() => post<{ status: string; wired: boolean }>(`/devices/${device.device_id}/wifi`, { ssid: ssid.trim(), password, confirm: true }));
+    if (res) {
+      // A speaker on its cable cannot try the network until it is unplugged.
+      if (res.wired) {
+        setNote(t("wifiSentWired"));
+        return;
+      }
+      toast(res.status === "joined" ? t("wifiSent") : t("wifiSentSwitching"));
       onClose();
     }
   };
@@ -26,6 +33,7 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
     <Dialog open={open} title={`${t("wifiChange")}: ${device.name}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4 text-sm">
         <p className="rounded-tile bg-warn/15 p-3">{t("wifiWarning")}</p>
+        {note && <p className="rounded-tile bg-accent-soft p-3 font-medium">{note}</p>}
         <Field label="SSID">
           <input className={inputClass} value={ssid} maxLength={32} onChange={(e) => setSsid(e.target.value)} required autoComplete="off" />
         </Field>

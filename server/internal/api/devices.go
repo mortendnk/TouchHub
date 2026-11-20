@@ -299,6 +299,8 @@ func (s *Server) setName(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
+		s.Devices.SetName(id, name)
+
 		if d, err := s.Store.GetDevice(ctx, id); err == nil {
 			d.Name = name
 			_ = s.Store.UpsertDevice(ctx, d)
