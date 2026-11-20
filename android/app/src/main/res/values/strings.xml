@@ -207,8 +207,8 @@
     <string name="wifi_sent">Gesendet. Der Lautsprecher verbindet sich jetzt mit dem WLAN.</string>
     <string name="wifi_setup">Lautsprecher ins WLAN bringen</string>
     <string name="wifi_ssid">WLAN-Name (SSID)</string>
-    <string name="wifi_not_reached">Einrichtungs-WLAN des Lautsprechers nicht erreicht. Leuchtet die WLAN-Anzeige dauerhaft gelb und ist das Handy mit „Bose SoundTouch …“ verbunden?</string>
-    <string name="wifi_steps">1. Netzwerkkabel abziehen, falls eingesteckt (mit Kabel startet die Einrichtung nicht). Dann am Lautsprecher die Tasten 2 und Leiser gleichzeitig halten, bis die WLAN-Anzeige dauerhaft gelb leuchtet (mit Display: „Setup“).\n2. Mit dem Handy das WLAN „Bose SoundTouch …“ verbinden.\n3. Hier WLAN-Name und Passwort eintragen und senden.\n4. Danach wieder ins Heim-WLAN wechseln, der Lautsprecher erscheint nach etwa einer Minute.</string>
+    <string name="wifi_not_reached">Lautsprecher im Einrichtungs-WLAN nicht erreicht. Leuchtet die WLAN-Anzeige dauerhaft gelb? Sonst im Browser die Bose-Einrichtungsseite öffnen: http://192.168.1.1 (neuere Modelle http://192.0.2.1).</string>
+    <string name="wifi_steps">1. Netzwerkkabel abziehen, falls eingesteckt (mit Kabel startet die Einrichtung nicht). Dann am Lautsprecher die Tasten 2 und Leiser gleichzeitig halten, bis die WLAN-Anzeige dauerhaft gelb leuchtet (mit Display: „Setup“).\n2. Mit dem Handy das WLAN „Bose SoundTouch …“ verbinden.\n3. Hier WLAN-Name und Passwort eintragen und senden.\n4. Danach wieder ins Heim-WLAN wechseln, der Lautsprecher erscheint nach etwa einer Minute.\n\nOhne App geht es auch im Browser: Bose-Einrichtungsseite unter http://192.168.1.1 (neuere Modelle http://192.0.2.1).</string>
     <string-array name="play_preset_queries">
         <item>Spiele Preset $number im $device</item>
         <item>Spiele Preset $number in $device</item>

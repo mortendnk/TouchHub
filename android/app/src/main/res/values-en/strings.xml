@@ -205,8 +205,8 @@
     <string name="wifi_sent">Sent. The speaker now joins the Wi-Fi.</string>
     <string name="wifi_setup">Put a speaker on Wi-Fi</string>
     <string name="wifi_ssid">Wi-Fi name (SSID)</string>
-    <string name="wifi_not_reached">The speaker\'s setup network was not reached. Is the Wi-Fi light solid amber and the phone connected to \"Bose SoundTouch …\"?</string>
-    <string name="wifi_steps">1. Unplug the network cable if there is one (setup does not start with it). Then hold 2 and volume down on the speaker until the Wi-Fi light stays amber (with a display: \"Setup\").\n2. Connect the phone to the Wi-Fi \"Bose SoundTouch …\".\n3. Enter your Wi-Fi name and password here and send.\n4. Switch back to your home Wi-Fi; the speaker shows up after about a minute.</string>
+    <string name="wifi_not_reached">The speaker was not reached on its setup network. Is the Wi-Fi light solid amber? Otherwise open the Bose setup page in a browser: http://192.168.1.1 (newer models http://192.0.2.1).</string>
+    <string name="wifi_steps">1. Unplug the network cable if there is one (setup does not start with it). Then hold 2 and volume down on the speaker until the Wi-Fi light stays amber (with a display: \"Setup\").\n2. Connect the phone to the Wi-Fi \"Bose SoundTouch …\".\n3. Enter your Wi-Fi name and password here and send.\n4. Switch back to your home Wi-Fi; the speaker shows up after about a minute.\n\nWithout the app it also works in a browser: the Bose setup page at http://192.168.1.1 (newer models http://192.0.2.1).</string>
     <string-array name="play_preset_queries">
         <item>Play preset $number in $device</item>
         <item>Play preset $number on $device</item>

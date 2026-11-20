@@ -143,22 +143,33 @@ class ManageViewModel @Inject constructor(
         @Suppress("DEPRECATION")
         val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
         val base = okhttp3.OkHttpClient.Builder().apply { wifi?.let { socketFactory(it.socketFactory) } }.build()
-        val notReached = { error(context.getString(R.string.wifi_not_reached)) }
-        try {
-            SoundTouchClient("192.0.2.1", base = base).addWirelessProfile(ssid, password)
-        } catch (e: java.net.ConnectException) {
-            notReached()
-        } catch (e: java.net.NoRouteToHostException) {
-            notReached()
-        } catch (e: java.net.SocketTimeoutException) {
-            // A read timeout means the request arrived: the speaker leaves its
-            // setup network to try the new one and does not answer.
-            if (e.message.orEmpty().contains("connect", ignoreCase = true)) notReached()
-        } catch (e: java.io.IOException) {
-            // The speaker answered with an error (wrong data): show it; a
-            // dropped connection after sending counts as sent.
-            if (e.message.orEmpty().startsWith("/addWirelessProfile")) throw e
+        // The speaker is the gateway of its setup network: 192.168.1.1 on the
+        // SoundTouch 30 (first generation), 192.0.2.1 on newer models.
+        val gateway = wifi?.let { n -> cm.getLinkProperties(n)?.routes?.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress }
+        val hosts = listOfNotNull(gateway, "192.168.1.1", "192.0.2.1").distinct()
+        var reached = false
+        for (host in hosts) {
+            try {
+                SoundTouchClient(host, base = base).addWirelessProfile(ssid, password)
+                reached = true
+            } catch (e: java.net.ConnectException) {
+                continue
+            } catch (e: java.net.NoRouteToHostException) {
+                continue
+            } catch (e: java.net.SocketTimeoutException) {
+                // A read timeout means the request arrived: the speaker leaves
+                // its setup network to try the new one and does not answer.
+                if (e.message.orEmpty().contains("connect", ignoreCase = true)) continue
+                reached = true
+            } catch (e: java.io.IOException) {
+                // The speaker answered with an error (wrong data): show it; a
+                // dropped connection after sending counts as sent.
+                if (e.message.orEmpty().startsWith("/addWirelessProfile")) throw e
+                reached = true
+            }
+            break
         }
+        if (!reached) error(context.getString(R.string.wifi_not_reached))
         messages.show(context.getString(R.string.wifi_sent))
     }
 
