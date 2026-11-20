@@ -137,11 +137,27 @@ class ManageViewModel @Inject constructor(
 
     /** Wi-Fi setup: the phone is connected to the speaker's own access point. */
     fun wifiSetup(ssid: String, password: String) = messages.run {
+        // The setup network has no internet, so Android would send the
+        // request over mobile data: bind it to the Wi-Fi network.
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+        val base = okhttp3.OkHttpClient.Builder().apply { wifi?.let { socketFactory(it.socketFactory) } }.build()
+        val notReached = { error(context.getString(R.string.wifi_not_reached)) }
         try {
-            SoundTouchClient("192.0.2.1").addWirelessProfile(ssid, password)
+            SoundTouchClient("192.0.2.1", base = base).addWirelessProfile(ssid, password)
+        } catch (e: java.net.ConnectException) {
+            notReached()
+        } catch (e: java.net.NoRouteToHostException) {
+            notReached()
+        } catch (e: java.net.SocketTimeoutException) {
+            // A read timeout means the request arrived: the speaker leaves its
+            // setup network to try the new one and does not answer.
+            if (e.message.orEmpty().contains("connect", ignoreCase = true)) notReached()
         } catch (e: java.io.IOException) {
-            // Not in setup mode, or the phone is not on the speaker's own network.
-            error(context.getString(R.string.wifi_not_reached))
+            // The speaker answered with an error (wrong data): show it; a
+            // dropped connection after sending counts as sent.
+            if (e.message.orEmpty().startsWith("/addWirelessProfile")) throw e
         }
         messages.show(context.getString(R.string.wifi_sent))
     }

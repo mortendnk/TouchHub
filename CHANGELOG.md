@@ -8,6 +8,7 @@
 - Wi-Fi dialog: the button shows that it is working (it can take up to 40 seconds). Buttons marked busy are now really disabled. On the owner's ST20 the profile sent over the cable was not taken (Wi-Fi light kept blinking without cable), so the dialog now points to the app's setup through the speaker's own network for cabled speakers.
 - Wi-Fi change over the cable is no longer offered: on the ST20 and the ST30 the profile was not taken. The server answers 409 for a cabled speaker, the web dialog shows the steps for the app's setup through the speaker's own network instead of the form, and the speaker settings show "Kabel (LAN)" as network.
 - Wi-Fi setup steps (web and app): unplug the network cable first, the speaker does not enter setup mode with it (Bose support). The app explains a missed setup network instead of "failed to connect". App 0.12.3.
+- App 0.12.4: Wi-Fi setup sends to the speaker over the Wi-Fi network even though the setup network has no internet (Android used mobile data and missed the speaker). A request that arrived but got no answer because the speaker left its setup network counts as sent.
 
 ### Own volumes, steadier app connection
 - Moving playback or adding a speaker no longer copies the volume of the first speaker: every speaker keeps its own level. Only the maximum and quiet hours apply, set before playback and checked again for two seconds after it started (a speaker in standby can ignore a volume set before it wakes). This removes the short loud moment followed by a jump.
