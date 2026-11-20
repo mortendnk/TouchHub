@@ -137,7 +137,12 @@ class ManageViewModel @Inject constructor(
 
     /** Wi-Fi setup: the phone is connected to the speaker's own access point. */
     fun wifiSetup(ssid: String, password: String) = messages.run {
-        SoundTouchClient("192.0.2.1").addWirelessProfile(ssid, password)
+        try {
+            SoundTouchClient("192.0.2.1").addWirelessProfile(ssid, password)
+        } catch (e: java.io.IOException) {
+            // Not in setup mode, or the phone is not on the speaker's own network.
+            error(context.getString(R.string.wifi_not_reached))
+        }
         messages.show(context.getString(R.string.wifi_sent))
     }
 

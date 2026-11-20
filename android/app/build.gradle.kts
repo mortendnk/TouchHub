@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.mortendnk.touchhub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.12.2"
+        versionCode = 15
+        versionName = "0.12.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
