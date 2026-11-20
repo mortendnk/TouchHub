@@ -59,6 +59,17 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
+    /**
+     * The app was swiped away: no notification any more. The speaker keeps
+     * playing; the session starts again when the app is opened.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        session?.release()
+        session = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         session?.release()
@@ -69,6 +80,11 @@ class PlaybackService : MediaLibraryService() {
     fun command(block: suspend (Device) -> Unit) {
         val d = selection.current.value ?: return
         messages.run { block(d) }
+    }
+
+    /** Volume keys: every speaker that plays along moves by the same amount. */
+    fun volumeBy(delta: Int) = command { d ->
+        repo.playSet(d.deviceId).forEach { id -> repo.stepVolume(id, delta) }
     }
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
@@ -214,18 +230,20 @@ class SpeakerPlayer(looper: Looper, private val service: PlaybackService) : Simp
     }
 
     // Volume keys: one step per press, never a jump (the repository caps too).
+    // In a group every speaker moves by the same amount, the gaps stay.
     override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
-        service.command { service.repo.setVolume(it.deviceId, deviceVolume) }
+        val cur = device?.volume?.level ?: return Futures.immediateVoidFuture()
+        if (deviceVolume != cur) service.volumeBy(deviceVolume - cur)
         return Futures.immediateVoidFuture()
     }
 
     override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> {
-        service.command { service.repo.stepVolume(it.deviceId, 2) }
+        service.volumeBy(2)
         return Futures.immediateVoidFuture()
     }
 
     override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> {
-        service.command { service.repo.stepVolume(it.deviceId, -2) }
+        service.volumeBy(-2)
         return Futures.immediateVoidFuture()
     }
 

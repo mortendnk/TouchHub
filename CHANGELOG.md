@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### App: player only while the app runs
+- App 0.12.6: swiping the app away ends the media notification (the speaker keeps playing); in the background it stays. The volume keys move every speaker that plays along by the same amount, so a group keeps its gaps.
+
 ### Rename and Wi-Fi fixes
 - Fix: a new speaker name only showed after a restart (the name is read from /info every few minutes); it now shows at once.
 - Wi-Fi change in the web UI: a speaker on its network cable keeps Wi-Fi off and does not answer, which ended in a timeout. TouchHub now detects the cable (no SSID on the active interface, also shown in the speaker settings), sends the profile and explains the next step in the dialog: unplug the cable, the speaker should be back on Wi-Fi in about a minute, otherwise plug it in again. A speaker on Wi-Fi that drops the answer while it switches networks counts as sent, not as an error.
