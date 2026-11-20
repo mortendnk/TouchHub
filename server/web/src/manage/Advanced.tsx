@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { HardDriveDownload } from "lucide-react";
-import { del, get, post, type Device } from "../api";
+import { del, get, post, type Device, type Settings } from "../api";
 import { sortedDevices, useLive } from "../live";
 import { useT } from "../i18n";
 import { Badge, Button, Card, Dialog, Empty, Field, inputClass, run, toast } from "../ui";
@@ -13,31 +13,51 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [sure, setSure] = useState(false);
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wired, setWired] = useState(false);
+
+  // A speaker on its cable does not take Wi-Fi this way (tried on an ST20
+  // and an ST30): only the app's setup through the speaker's own network.
+  useEffect(() => {
+    if (open) get<Settings>(`/devices/${device.device_id}/settings`).then((s) => setWired(Boolean(s.network?.wired)), () => setWired(false));
+  }, [open, device.device_id]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setNote("");
     setBusy(true);
-    const res = await run(() => post<{ status: string; wired: boolean }>(`/devices/${device.device_id}/wifi`, { ssid: ssid.trim(), password, confirm: true }));
+    const res = await run(() => post<{ status: string }>(`/devices/${device.device_id}/wifi`, { ssid: ssid.trim(), password, confirm: true }));
     setBusy(false);
     if (res) {
-      // A speaker on its cable cannot try the network until it is unplugged.
-      if (res.wired) {
-        setNote(t("wifiSentWired"));
-        return;
-      }
       toast(res.status === "joined" ? t("wifiSent") : t("wifiSentSwitching"));
       onClose();
     }
   };
 
+  if (wired) {
+    return (
+      <Dialog open={open} title={`${t("wifiChange")}: ${device.name}`} onClose={onClose}>
+        <div className="flex flex-col gap-3 text-sm">
+          <p className="rounded-tile bg-warn/15 p-3">{t("wifiWiredHint")}</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t("wifiWiredStep1")}</li>
+            <li>{t("wifiWiredStep2")}</li>
+            <li>{t("wifiWiredStep3")}</li>
+            <li>{t("wifiWiredStep4")}</li>
+          </ol>
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={onClose}>
+              {t("close")}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} title={`${t("wifiChange")}: ${device.name}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4 text-sm">
         <p className="rounded-tile bg-warn/15 p-3">{t("wifiWarning")}</p>
-        {note && <p className="rounded-tile bg-accent-soft p-3 font-medium">{note}</p>}
         <Field label="SSID">
           <input className={inputClass} value={ssid} maxLength={32} onChange={(e) => setSsid(e.target.value)} required autoComplete="off" />
         </Field>
@@ -50,7 +70,7 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
         {busy && <p className="text-muted">{t("wifiBusy")}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            {note ? t("close") : t("cancel")}
+            {t("cancel")}
           </Button>
           <Button type="submit" variant="primary" disabled={!sure || !ssid.trim()} busy={busy}>
             {t("wifiChange")}

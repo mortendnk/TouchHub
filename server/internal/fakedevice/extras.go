@@ -106,6 +106,11 @@ func (d *Device) recentsXML() string {
 }
 
 func (d *Device) netStatsXML() string {
+	if d.cfg.Wired {
+		return fmt.Sprintf(`<network-data><devices><device deviceID="%s"><interfaces><interface><name>eth0</name><mac-addr>%s</mac-addr><bindings><ipv4address>127.0.0.1</ipv4address></bindings><running>true</running><kind>Wired</kind></interface></interfaces></device></devices></network-data>`,
+			d.cfg.DeviceID, d.cfg.DeviceID)
+	}
+
 	return fmt.Sprintf(`<network-data><devices><device deviceID="%s"><deviceSerialNumber>FAKE%s</deviceSerialNumber><interfaces><interface><name>eth0</name><mac-addr>%s</mac-addr><bindings><ipv4address>127.0.0.1</ipv4address></bindings><running>true</running><kind>Wireless</kind><ssid>FakeNet</ssid><rssi>Excellent</rssi><frequencyKHz>5180000</frequencyKHz></interface></interfaces></device></devices></network-data>`,
 		d.cfg.DeviceID, d.cfg.DeviceID, d.cfg.DeviceID)
 }

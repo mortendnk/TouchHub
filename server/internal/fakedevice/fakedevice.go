@@ -79,6 +79,7 @@ type Config struct {
 	Name     string
 	Firmware string // overrides the profile firmware
 	IP       string // reported in /info and /networkInfo (default 127.0.0.1)
+	Wired    bool   // on its network cable: /netStats shows no SSID
 
 	// Listen addresses. Empty means "127.0.0.1:0" (ephemeral). Set
 	// TelnetMode to TelnetClosed to disable the telnet listener.

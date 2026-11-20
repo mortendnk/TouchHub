@@ -63,7 +63,7 @@ export interface Settings {
   auto_off?: boolean;
   aux_name?: string;
   bluetooth?: { mac?: string; ready: boolean; active: boolean };
-  network?: { ssid?: string; signal?: string; frequency_mhz?: number; ip?: string; mac?: string };
+  network?: { ssid?: string; signal?: string; frequency_mhz?: number; ip?: string; mac?: string; wired?: boolean };
   components: { category: string; version?: string; serial?: string }[];
   start_volume?: number;
 }

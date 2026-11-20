@@ -240,10 +240,10 @@ export function SpeakerSettings({ device }: { device: Device }) {
               {s.network && (
                 <>
                   <dt className="text-muted">
-                    <Wifi size={12} className="inline" /> {t("wifi")}
+                    <Wifi size={12} className="inline" /> {t("network")}
                   </dt>
                   <dd>
-                    {s.network.ssid} · {t("signal")} {s.network.signal} · {s.network.frequency_mhz} MHz
+                    {s.network.wired ? t("wiredNetwork") : `${s.network.ssid} · ${t("signal")} ${s.network.signal} · ${s.network.frequency_mhz} MHz`}
                   </dd>
                   <dt className="text-muted">IP / MAC</dt>
                   <dd className="num">

@@ -497,3 +497,31 @@ func TestRenameShowsAtOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestWiFiRefusedOnCable(t *testing.T) {
+	e := newEnv(t)
+
+	st30, err := fakedevice.Start(fakedevice.Config{Model: "ST30", DeviceID: "C0FFEE000031", Name: "Bad", Wired: true, HTTPListen: "127.0.0.74:0", UPnPListen: "127.0.0.74:8091"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st30.Close()
+
+	var d devices.State
+	e.must("POST", "/devices", map[string]string{"host": st30.HTTPAddr()}, &d)
+
+	if code := e.do("POST", "/devices/"+d.DeviceID+"/wifi", api.WiFiRequest{SSID: "Heim", Password: "geheim123", Confirm: true}, nil); code != http.StatusConflict {
+		t.Fatalf("wifi on cable: %d", code)
+	}
+
+	if p := st30.Snapshot().Extras.WiFiProfiles; len(p) != 0 {
+		t.Fatalf("profile sent anyway: %v", p)
+	}
+
+	var s devices.Settings
+	e.must("GET", "/devices/"+d.DeviceID+"/settings", nil, &s)
+
+	if s.Network == nil || !s.Network.Wired {
+		t.Fatalf("network = %+v", s.Network)
+	}
+}

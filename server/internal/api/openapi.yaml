@@ -720,8 +720,20 @@ paths:
                 security: { type: string, enum: [none, wep, wpa_or_wpa2, wpa2] }
                 confirm: { type: boolean }
       responses:
-        "200": { $ref: "#/components/responses/Device" }
+        "200":
+          description: The speaker joined the network
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, enum: [joined] } } }
+        "202":
+          description: No answer, the speaker is switching networks
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, enum: [no_answer] } } }
         "400": { $ref: "#/components/responses/Error" }
+        "409":
+          description: The speaker is on its network cable and does not take Wi-Fi this way (use its setup network)
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /devices/{id}/factory-reset:
     parameters:
       - $ref: "#/components/parameters/DeviceID"

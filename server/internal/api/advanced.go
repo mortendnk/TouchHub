@@ -161,15 +161,19 @@ func (s *Server) setWiFi(w http.ResponseWriter, r *http.Request) {
 
 	s.Devices.Touch(id)
 
-	// A speaker on its cable keeps the Wi-Fi radio off and cannot try the
-	// network; it answers late or not at all.
-	wired := devices.Wired(r.Context(), ep, 4*time.Second)
+	// A speaker on its cable does not take a Wi-Fi profile: tried on an ST20
+	// and an ST30, both kept blinking without the cable. Only the speaker's
+	// own setup network (the app's Wi-Fi setup) works then.
+	if devices.Wired(r.Context(), ep, 4*time.Second) {
+		writeError(w, http.StatusConflict, errors.New("the speaker is connected by cable and does not take Wi-Fi this way; use the app's Wi-Fi setup (the speaker's own setup network)"))
+		return
+	}
 
 	body := fmt.Sprintf(`<AddWirelessProfile timeout="30"><profile ssid="%s" password="%s" securityType="%s"></profile></AddWirelessProfile>`,
 		xmlAttr(ssid), xmlAttr(req.Password), sec)
 
 	// The password is not logged.
-	s.logger().Warn("wifi profile sent", "device", id, "ssid", ssid, "wired", wired, "remote", clientAddr(r))
+	s.logger().Warn("wifi profile sent", "device", id, "ssid", ssid, "remote", clientAddr(r))
 
 	err = devices.PostXML(r.Context(), ep, "/addWirelessProfile", body, 40*time.Second)
 
@@ -177,22 +181,20 @@ func (s *Server) setWiFi(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, WiFiResult{Status: "joined", Wired: wired})
+		writeJSON(w, http.StatusOK, WiFiResult{Status: "joined"})
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
-		// No answer: on Wi-Fi the speaker is switching networks, on a cable
-		// it cannot try until the cable is unplugged.
-		s.logger().Info("wifi profile: no answer from the speaker", "device", id, "wired", wired)
-		writeJSON(w, http.StatusAccepted, WiFiResult{Status: "no_answer", Wired: wired})
+		// No answer: the speaker is switching networks.
+		s.logger().Info("wifi profile: no answer from the speaker, switching networks", "device", id)
+		writeJSON(w, http.StatusAccepted, WiFiResult{Status: "no_answer"})
 	default:
 		writeErr(w, err)
 	}
 }
 
 // WiFiResult tells how the speaker took the new network: joined, or no
-// answer (switching networks, or on a cable that has to be unplugged).
+// answer because it is switching networks.
 type WiFiResult struct {
 	Status string `json:"status"`
-	Wired  bool   `json:"wired"`
 }
 
 func xmlAttr(s string) string {
