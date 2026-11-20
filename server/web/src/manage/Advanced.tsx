@@ -14,10 +14,14 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
   const [password, setPassword] = useState("");
   const [sure, setSure] = useState(false);
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setNote("");
+    setBusy(true);
     const res = await run(() => post<{ status: string; wired: boolean }>(`/devices/${device.device_id}/wifi`, { ssid: ssid.trim(), password, confirm: true }));
+    setBusy(false);
     if (res) {
       // A speaker on its cable cannot try the network until it is unplugged.
       if (res.wired) {
@@ -43,11 +47,12 @@ export function WiFiDialog({ device, open, onClose }: { device: Device; open: bo
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t("wifiConfirm")}
         </label>
+        {busy && <p className="text-muted">{t("wifiBusy")}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            {t("cancel")}
+            {note ? t("close") : t("cancel")}
           </Button>
-          <Button type="submit" variant="primary" disabled={!sure || !ssid.trim()}>
+          <Button type="submit" variant="primary" disabled={!sure || !ssid.trim()} busy={busy}>
             {t("wifiChange")}
           </Button>
         </div>

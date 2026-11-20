@@ -262,8 +262,9 @@ const de = {
   wifiConfirm: "Ich habe SSID und Passwort geprüft",
   wifiSent: "WLAN an den Lautsprecher übertragen",
   wifiSentWired:
-    "WLAN übertragen. Der Lautsprecher hängt am Kabel und probiert das WLAN erst ohne Kabel: Kabel abziehen, nach etwa einer Minute sollte er wieder erscheinen. Wenn nicht, Kabel wieder einstecken.",
+    "WLAN übertragen, aber der Lautsprecher hängt am Kabel und konnte das Netz nicht prüfen. Ob er es übernimmt, zeigt sich erst ohne Kabel. Blinkt danach die WLAN-Anzeige weiter, Kabel wieder einstecken und das WLAN in der App einrichten (Verwalten > Lautsprecher ins WLAN bringen).",
   wifiSentSwitching: "WLAN übertragen. Der Lautsprecher wechselt gerade das Netz und ist gleich wieder da.",
+  wifiBusy: "Wird übertragen. Der Lautsprecher probiert das Netz, das kann bis zu 40 Sekunden dauern.",
   factoryReset: "Werkseinstellungen",
   factoryResetWarning:
     "Löscht Presets, Name, WLAN und Kopplungen. TouchHub sichert vorher Presets und Einstellungen. Danach muss der Lautsprecher neu eingerichtet und migriert werden.",
@@ -593,8 +594,9 @@ const en: Dict = {
   wifiConfirm: "I checked SSID and password",
   wifiSent: "Wi-Fi sent to the speaker",
   wifiSentWired:
-    "Wi-Fi sent. The speaker is on its cable and only tries Wi-Fi without it: unplug the cable, it should be back in about a minute. If not, plug the cable in again.",
+    "Wi-Fi sent, but the speaker is on its cable and could not try the network. Whether it takes it only shows without the cable. If the Wi-Fi light keeps blinking, plug the cable in again and set up Wi-Fi in the app (Manage > Put a speaker on Wi-Fi).",
   wifiSentSwitching: "Wi-Fi sent. The speaker is switching networks and will be back shortly.",
+  wifiBusy: "Sending. The speaker tries the network, this can take up to 40 seconds.",
   factoryReset: "Factory reset",
   factoryResetWarning:
     "Deletes presets, name, Wi-Fi and pairings. TouchHub backs up presets and settings first. Afterwards set the speaker up and migrate it again.",

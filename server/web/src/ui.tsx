@@ -20,8 +20,9 @@ export function Button({
   return (
     <button
       className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition disabled:opacity-50 ${styles[variant]} ${className}`}
-      disabled={busy || rest.disabled}
       {...rest}
+      disabled={busy || rest.disabled}
+      aria-busy={busy || undefined}
     >
       {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
       {children}
