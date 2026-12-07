@@ -95,6 +95,10 @@ fi
 
 if [[ -n "$existing" ]]; then
   CTID="$existing"
+  # Report the container's real hostname, not the default for new ones.
+  cfg="$(pct config "$CTID" 2>/dev/null || true)"
+  CT_HOSTNAME="$(sed -n 's/^hostname: //p' <<<"$cfg" | head -n1)"
+  CT_HOSTNAME="${CT_HOSTNAME:-touchhub}"
   log "updating existing container $CTID ($CT_HOSTNAME), data and config are kept"
   [[ "$(pct status "$CTID")" == "status: running" ]] || pct start "$CTID"
 else
