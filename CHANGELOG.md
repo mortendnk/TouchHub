@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.13.1 (2026-12-07)
+
+- The release includes the Android app (signed with the project key), app version 0.13.1.
+
 ## v0.13.0 (2026-12-07)
 
 First public release.
