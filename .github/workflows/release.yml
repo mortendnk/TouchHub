@@ -34,15 +34,16 @@ jobs:
           DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           PKG=github.com/mortendnk/touchhub/server/internal/version
           mkdir -p out
-          for arch in amd64 arm64; do
+          # arm is 32-bit Raspberry Pi OS (armhf); GOARM=6 also runs on a Pi Zero / 1.
+          for arch in amd64 arm64 arm; do
             mkdir -p "build/$arch"
-            (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+            (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=6 go build -trimpath \
               -ldflags "-s -w -X $PKG.Version=$VERSION -X $PKG.Commit=$COMMIT -X $PKG.Date=$DATE" \
               -o "../build/$arch/" ./cmd/touchhubd ./cmd/touchhub-cli)
             tar -C "build/$arch" --owner=0 --group=0 --mode=0755 -czf "out/touchhub-linux-$arch.tar.gz" touchhubd touchhub-cli
             (cd out && sha256sum "touchhub-linux-$arch.tar.gz" > "touchhub-linux-$arch.tar.gz.sha256")
           done
-          cp deploy/proxmox/create-lxc.sh out/
+          cp deploy/proxmox/create-lxc.sh deploy/install.sh out/
       - uses: sigstore/cosign-installer@v3
       - name: sign bundles (keyless)
         run: |
@@ -70,10 +71,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > touchhub-release.jks
-            printf 'storeFile=touchhub-release.jks\nstorePassword=%s\nkeyAlias=touchhub\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
+          # Without the signing key an APK could not be installed or updated:
+          # the release then ships without one.
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, the release has no APK"
+            exit 0
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > touchhub-release.jks
+          printf 'storeFile=touchhub-release.jks\nstorePassword=%s\nkeyAlias=touchhub\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
           for i in 1 2 3 4; do ./gradlew --version && break; sleep $((i * 20)); done
           ./gradlew testDebugUnitTest assembleRelease
           mkdir -p ../out
@@ -82,6 +87,7 @@ jobs:
         with:
           name: android
           path: out/*.apk
+          if-no-files-found: ignore
 
   publish:
     needs: [server, android]

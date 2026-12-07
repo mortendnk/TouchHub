@@ -29,6 +29,9 @@ jobs:
         run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
       - name: build
         run: go build ./cmd/...
+      # 32-bit Raspberry Pi OS (armhf) release build.
+      - name: build arm (GOARM=6)
+        run: GOOS=linux GOARCH=arm GOARM=6 go build -o "$RUNNER_TEMP/arm/" ./cmd/touchhubd ./cmd/touchhub-cli
 
   web:
     runs-on: ubuntu-latest
@@ -95,3 +98,50 @@ jobs:
           done
           docker logs th
           exit 1
+
+  # The one-line installer on real systemd machines: fresh install, then an
+  # update run, on amd64 and arm64 (Raspberry Pi 4/5 class).
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/web/package-lock.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: bundle
+        run: |
+          set -euo pipefail
+          (cd server/web && npm ci && npm run build)
+          mkdir -p build
+          (cd server && CGO_ENABLED=0 go build -trimpath -o ../build/ ./cmd/touchhubd ./cmd/touchhub-cli)
+          tar -C build -czf touchhub.tar.gz touchhubd touchhub-cli
+          sha256sum touchhub.tar.gz > touchhub.tar.gz.sha256
+      - name: install
+        run: sudo TOUCHHUB_BUNDLE="$PWD/touchhub.tar.gz" bash deploy/install.sh
+      - name: check
+        run: |
+          set -euo pipefail
+          systemctl is-active touchhubd
+          curl -fsS http://127.0.0.1:8000/health; echo
+          test "$(systemctl show -p ProtectSystem --value touchhubd)" = strict
+          sudo -u touchhub touchhub-cli --version
+      - name: update run keeps the configuration
+        run: |
+          set -euo pipefail
+          sudo cp /etc/touchhub/config.yaml before.yaml
+          sudo TOUCHHUB_BUNDLE="$PWD/touchhub.tar.gz" bash deploy/install.sh | tee out.txt
+          grep -q "TouchHub updated" out.txt
+          sudo cmp before.yaml /etc/touchhub/config.yaml
+          curl -fsS http://127.0.0.1:8000/health; echo
+      - if: failure()
+        run: sudo journalctl -u touchhubd -n 50 --no-pager

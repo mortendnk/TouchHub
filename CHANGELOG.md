@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.13.0 (2026-12-07)
+
+First public release.
+
+### One-line install on Raspberry Pi, Debian and Ubuntu
+- `deploy/install.sh`: `curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/install.sh | sudo bash` installs TouchHub as a systemd service on Debian based systems (amd64, arm64, armhf), with checksum and optional signature check; running it again updates and keeps configuration and data. On a full machine the service runs with a read-only system view.
+- Releases carry a 32-bit ARM bundle (`touchhub-linux-arm`, GOARM=6) and `install.sh`. CI installs and updates with the script on amd64 and arm64 Ubuntu machines and builds the 32-bit ARM binaries.
+- The release has an APK only when the signing key is configured as a repository secret.
 
 ### App: player only while the app runs
 - App 0.12.6: swiping the app away ends the media notification (the speaker keeps playing); in the background it stays. The volume keys move every speaker that plays along by the same amount, so a group keeps its gaps.
