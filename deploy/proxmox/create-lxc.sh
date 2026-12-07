@@ -240,7 +240,7 @@ cat <<DONE
     Container : $CTID ($CT_HOSTNAME)
     Version   : $version
     URL       : http://$ip:$PORT
-    mDNS      : $CT_HOSTNAME.local, service _touchhub._tcp
+    mDNS      : ${CT_HOSTNAME%%.*}.local, service _touchhub._tcp
     API key   : $apikey
     Web login : $password
 
