@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -90,6 +91,17 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// A DNS name in public_url has to point at this server, or migrated
+	// speakers lose it. Warn only: the name may resolve once the network is up.
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		if c := config.CheckAddress(ctx, net.DefaultResolver, public, nil); c.IsName && !c.Local {
+			log.Warn("public_url name does not resolve to this server", "url", public, "resolves", c.Resolves, "addrs", c.Addrs)
+		}
+	}()
 
 	st, err := store.Open(filepath.Join(cfg.DataDir, "touchhub.db"))
 	if err != nil {

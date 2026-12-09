@@ -24,12 +24,19 @@ TOUCHHUB_VERSION="${TOUCHHUB_VERSION:-latest}"
 TOUCHHUB_REPO="${TOUCHHUB_REPO:-mortendnk/TouchHub}"
 TOUCHHUB_BUNDLE="${TOUCHHUB_BUNDLE:-}"   # local tar.gz instead of a download
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
+# Address speakers are given; a DNS name (e.g. http://touchhub.fritz.box:8000)
+# follows the container when its IP changes. Empty: the container's LAN IP.
+PUBLIC_URL="${PUBLIC_URL:-}"
 
 log()  { printf '\033[1;34m[TouchHub]\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m[TouchHub] %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $(id -u) -eq 0 ]] || fail "run as root on the Proxmox host"
 command -v pct >/dev/null || fail "pct not found: this must run on a Proxmox VE host"
+case "$PUBLIC_URL" in
+  "" | http://*) ;;
+  *) fail "PUBLIC_URL must start with http:// (speakers cannot use https), e.g. http://touchhub.fritz.box:$PORT" ;;
+esac
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -175,9 +182,10 @@ host_tz="$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone
 if ! pct exec "$CTID" -- test -f /etc/touchhub/config.yaml; then
   cat > "$WORK/config.yaml" <<CFG
 # TouchHub configuration. public_url is the address speakers are given
-# during migration; leave empty to use the container's LAN address.
+# during migration; leave empty to use the container's LAN address. A DNS
+# name (http://touchhub.fritz.box:8000) follows the container when its IP changes.
 listen: ":$PORT"
-public_url: ""
+public_url: "$PUBLIC_URL"
 data_dir: /var/lib/touchhub
 log:
   level: info
@@ -195,6 +203,11 @@ safety:
 CFG
   pct exec "$CTID" -- mkdir -p /etc/touchhub
   pct push "$CTID" "$WORK/config.yaml" /etc/touchhub/config.yaml --perms 0644
+fi
+
+if [[ -n "$existing" && -n "$PUBLIC_URL" ]]; then
+  pct exec "$CTID" -- sed -i "s#^public_url:.*#public_url: \"$PUBLIC_URL\"#" /etc/touchhub/config.yaml
+  log "public_url set to $PUBLIC_URL; migrate the speakers again so they use it"
 fi
 
 # Older installations: add the time zone so alarms do not run in UTC.
@@ -234,6 +247,19 @@ apikey="$(pct exec "$CTID" -- runuser -u touchhub -- /usr/local/bin/touchhub-cli
 # First admin password for the web UI; an existing one is never replaced.
 password="$(pct exec "$CTID" -- runuser -u touchhub -- /usr/local/bin/touchhub-cli password --generate --if-unset)"
 cli="pct exec $CTID -- runuser -u touchhub -- /usr/local/bin/touchhub-cli"
+
+# A DNS name of the container that points back at it: speakers given that
+# name keep finding TouchHub when the IP changes, no router setting needed.
+tip=""
+if [[ "$ip" =~ ^[0-9.]+$ ]]; then
+  name="$(pct exec "$CTID" -- getent hosts "$ip" 2>/dev/null | awk '{print $2}' | grep -v '\.local$' | head -n1 || true)"
+  if [[ -n "$name" && "$name" == *.* ]] && pct exec "$CTID" -- getent ahostsv4 "$name" 2>/dev/null | awk '{print $1}' | grep -qx "$ip"; then
+    tip="  Tip: the container is also reachable as $name. Run this script again with
+  PUBLIC_URL=http://$name:$PORT in front and migrate the speakers again: they
+  then find TouchHub even if its IP address changes.
+"
+  fi
+fi
 cat <<DONE
 
   TouchHub is running.
@@ -244,10 +270,10 @@ cat <<DONE
     API key   : $apikey
     Web login : $password
 
-  Recommended: reserve $ip for this container in your router (FRITZ!Box:
-  Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die gleiche IPv4-Adresse").
-  Speakers are given this address when they are migrated.
-
+  Speakers are given this address when they are migrated: reserve it in
+  your router (FRITZ!Box: Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die
+  gleiche IPv4-Adresse"), or use a DNS name with PUBLIC_URL (see README).
+$tip
   CLI on this host:          $cli --help
   Migrate a speaker:         $cli migrate start <speaker-ip>
   CLI from another machine:  touchhub-cli migrate scan --api http://$ip:$PORT --api-key <key> <speaker-ip>

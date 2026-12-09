@@ -1456,6 +1456,26 @@ paths:
               schema:
                 type: array
                 items: { type: string }
+  /system/address:
+    get:
+      tags: [system]
+      summary: Check the address speakers are given (IP or DNS name) and suggest a DNS name
+      responses:
+        "200":
+          description: Address check
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  public_url: { type: string }
+                  host: { type: string }
+                  is_name: { type: boolean }
+                  resolves: { type: boolean }
+                  local: { type: boolean, description: The name resolves to an address of this server }
+                  addrs: { type: array, items: { type: string } }
+                  suggestion: { type: string, description: DNS name of this server that resolves back to it }
+                  suggestion_url: { type: string }
   /system/logs:
     get:
       tags: [system]

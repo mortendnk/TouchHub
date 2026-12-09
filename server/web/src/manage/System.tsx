@@ -8,9 +8,12 @@ import { Badge, Button, Card, Empty, Field, IconButton, inputClass, run, toast }
 export function SystemInfo() {
   const { t } = useT();
   const [h, setH] = useState<Health | null>(null);
+  const [addr, setAddr] = useState<AddressCheck | null>(null);
 
   useEffect(() => {
     run(() => get<Health>("/system/health")).then((x) => setH(x ?? null));
+    // DNS check of the speakers' address; quietly left out if it fails.
+    get<AddressCheck>("/system/address").then(setAddr, () => setAddr(null));
   }, []);
 
   if (!h) return null;
@@ -25,6 +28,11 @@ export function SystemInfo() {
         <dd className="break-all">{h.version}</dd>
         <dt className="text-muted">{t("publicUrl")}</dt>
         <dd className="break-all">{h.public_url}</dd>
+        {addr && (
+          <dd className="col-span-2 text-xs">
+            <AddressHint a={addr} />
+          </dd>
+        )}
         <dt className="text-muted">{t("uptime")}</dt>
         <dd>{uptime}</dd>
         <dt className="text-muted">{t("devices")}</dt>
@@ -37,6 +45,39 @@ export function SystemInfo() {
         {t("openApi")}
       </a>
     </Card>
+  );
+}
+
+interface AddressCheck {
+  public_url: string;
+  host: string;
+  is_name: boolean;
+  resolves: boolean;
+  local: boolean;
+  suggestion?: string;
+  suggestion_url?: string;
+}
+
+// Speakers keep the address they got at migration: a DNS name follows this
+// server, an IP address has to be reserved in the router.
+function AddressHint({ a }: { a: AddressCheck }) {
+  const { t } = useT();
+  if (a.is_name) {
+    return a.local ? (
+      <p className="rounded-tile bg-accent-soft p-2">{t("addrNameOk")}</p>
+    ) : (
+      <p className="rounded-tile bg-warn/15 p-2">{a.resolves ? t("addrNameElsewhere") : t("addrNameUnknown")}</p>
+    );
+  }
+  return (
+    <div className="rounded-tile bg-surface2 p-2 text-muted">
+      <p>{t("addrIp")}</p>
+      {a.suggestion_url && (
+        <p className="mt-1">
+          {t("addrSuggest")} <code className="text-text">{a.suggestion_url}</code>. {t("addrSuggestHow")}
+        </p>
+      )}
+    </div>
   );
 }
 

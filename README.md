@@ -39,13 +39,54 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/
 ```
 
 The script creates an unprivileged Debian 12 container on `vmbr0`, installs TouchHub and prints the URL, the
-web login and the API key. Run it again to update; with several containers name the right one, e.g.
-`CTID=109 bash -c "$(curl ...)"`.
+web login and the API key.
 
 ### Then
 
-Open the URL, sign in, and under **Verwalten** pick a speaker and press **Migrieren**. Reserve the machine's IP
-address in your router: speakers keep the address they were given. `touchhub-cli update` updates from inside too.
+Open the URL, sign in, and under **Verwalten** pick a speaker and press **Migrieren**.
+
+## Fixed address or DNS name
+
+Speakers are given the server's address when they are migrated and keep it. Two ways to keep that working:
+
+- **Reserve the IP address** of the TouchHub machine in your router (FRITZ!Box: *Heimnetz > Netzwerk > Gerät bearbeiten >
+  Immer die gleiche IPv4-Adresse*).
+- **Use a DNS name** instead, so nothing has to be set in the router: most routers give their DHCP clients a name
+  (FRITZ!Box: `<hostname>.fritz.box`, many others `<hostname>.lan` or `.home`). The installers print the name they find,
+  and *Verwalten > System* shows whether the speakers' address is an IP or a name and suggests one. Set it with
+  `PUBLIC_URL` on install or update, then press **Migrieren** again on each speaker:
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/install.sh | sudo PUBLIC_URL=http://touchhub.fritz.box:8000 bash
+  ```
+  ```bash
+  CTID=109 PUBLIC_URL=http://touchhub.fritz.box:8000 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/proxmox/create-lxc.sh)"
+  ```
+
+  Use the router's name, not a `.local` (mDNS) name: speakers do not resolve those.
+
+Speakers themselves need no fixed address: TouchHub finds a speaker with a new IP address again by its device ID
+within a minute. A speaker can also be added by DNS name (*Verwalten > Lautsprecher*); it keeps that name.
+
+## Update
+
+Run the install command again; configuration, data and the web login are kept:
+
+- **Raspberry Pi, Debian, Ubuntu:**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/install.sh | sudo bash
+  ```
+- **Proxmox LXC** (on the Proxmox host; `CTID` is your container's number):
+  ```bash
+  CTID=109 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/TouchHub/main/deploy/proxmox/create-lxc.sh)"
+  ```
+- **Docker:** `docker compose -f deploy/docker/compose.yaml pull && docker compose -f deploy/docker/compose.yaml up -d`
+  (or `--build` when you build from source).
+- **Android app:** install `touchhub-android-<version>.apk` from the
+  [latest release](https://github.com/mortendnk/TouchHub/releases/latest) over the installed app.
+
+Inside the machine `sudo -u touchhub touchhub-cli update` does the same as the install command. A specific version:
+`TOUCHHUB_VERSION=v0.13.1` in front of `bash`. Changes are listed in the [changelog](CHANGELOG.md).
 
 ## Other ways to run it
 - **Docker**: set `TOUCHHUB_PUBLIC_URL` in `deploy/docker/compose.yaml` to the host's fixed LAN address, then

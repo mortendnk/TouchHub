@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -772,7 +774,14 @@ func (m *Manager) DiscoverNow(ctx context.Context) []Found {
 		if md, known := m.lookup(f.DeviceID); known {
 			md.mu.Lock()
 			moved := md.ep.Host != f.Endpoint.Host || md.ep.HTTPPort != f.Endpoint.HTTPPort
+			known, knownPort := md.ep.Host, md.ep.HTTPPort
 			md.mu.Unlock()
+
+			// A speaker added by DNS name keeps it while the name still
+			// points at the address discovery found.
+			if moved && knownPort == f.Endpoint.HTTPPort && nameFor(ctx, known, f.Endpoint.Host) {
+				moved = false
+			}
 
 			if moved {
 				m.ensure(f.DeviceID, f.Endpoint, State{})
@@ -897,4 +906,18 @@ func (m *Manager) checkSilentLeader(id string, c interface{ SetVolume(int) error
 
 		m.log().Info("zone ended, volume of the former silent leader restored", "device", id, "level", level)
 	}
+}
+
+// nameFor reports whether host is a DNS name that resolves to ip.
+func nameFor(ctx context.Context, host, ip string) bool {
+	if net.ParseIP(host) != nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+
+	addrs, err := net.DefaultResolver.LookupHost(ctx, host)
+
+	return err == nil && slices.Contains(addrs, ip)
 }

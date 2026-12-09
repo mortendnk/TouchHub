@@ -1,9 +1,13 @@
 package api
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/mortendnk/touchhub/server/internal/config"
 )
 
 // Health is the system overview.
@@ -31,6 +35,15 @@ func (s *Server) systemHealth(w http.ResponseWriter, _ *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, h)
+}
+
+// systemAddress checks the address speakers are given: a DNS name follows
+// this server when its IP changes, an IP address has to stay reserved.
+func (s *Server) systemAddress(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	writeJSON(w, http.StatusOK, config.CheckAddress(ctx, net.DefaultResolver, s.PublicURL, nil))
 }
 
 func (s *Server) systemLogs(w http.ResponseWriter, r *http.Request) {

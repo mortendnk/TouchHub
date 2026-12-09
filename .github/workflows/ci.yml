@@ -143,5 +143,12 @@ jobs:
           grep -q "TouchHub updated" out.txt
           sudo cmp before.yaml /etc/touchhub/config.yaml
           curl -fsS http://127.0.0.1:8000/health; echo
+      - name: update with a DNS name as public_url
+        run: |
+          set -euo pipefail
+          url="http://$(hostname):8000"
+          sudo PUBLIC_URL="$url" TOUCHHUB_BUNDLE="$PWD/touchhub.tar.gz" bash deploy/install.sh
+          grep -qx "public_url: \"$url\"" /etc/touchhub/config.yaml
+          curl -fsS http://127.0.0.1:8000/health | grep -q "\"public_url\":\"$url\""
       - if: failure()
         run: sudo journalctl -u touchhubd -n 50 --no-pager

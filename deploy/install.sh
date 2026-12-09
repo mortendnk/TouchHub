@@ -14,12 +14,19 @@ PORT="${PORT:-8000}"
 TOUCHHUB_VERSION="${TOUCHHUB_VERSION:-latest}"
 TOUCHHUB_REPO="${TOUCHHUB_REPO:-mortendnk/TouchHub}"
 TOUCHHUB_BUNDLE="${TOUCHHUB_BUNDLE:-}"   # local tar.gz instead of a download
+# Address speakers are given; a DNS name (e.g. http://touchhub.fritz.box:8000)
+# follows this machine when its IP changes. Empty: this machine's LAN IP.
+PUBLIC_URL="${PUBLIC_URL:-}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 
 log()  { printf '\033[1;34m[TouchHub]\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m[TouchHub] %s\033[0m\n' "$*" >&2; exit 1; }
 
 [[ $(id -u) -eq 0 ]] || fail "run as root (sudo)"
+case "$PUBLIC_URL" in
+  "" | http://*) ;;
+  *) fail "PUBLIC_URL must start with http:// (speakers cannot use https), e.g. http://touchhub.fritz.box:$PORT" ;;
+esac
 command -v systemctl >/dev/null || fail "systemd is needed"
 command -v apt-get >/dev/null || fail "this script is for Debian based systems (apt); see the README for Docker"
 
@@ -140,9 +147,10 @@ if [[ -z "$updating" ]]; then
   mkdir -p /etc/touchhub
   cat > /etc/touchhub/config.yaml <<CFG
 # TouchHub configuration. public_url is the address speakers are given
-# during migration; leave empty to use this machine's LAN address.
+# during migration; leave empty to use this machine's LAN address. A DNS
+# name (http://touchhub.fritz.box:8000) follows the machine when its IP changes.
 listen: ":$PORT"
-public_url: ""
+public_url: "$PUBLIC_URL"
 data_dir: /var/lib/touchhub
 log:
   level: info
@@ -162,6 +170,10 @@ CFG
 else
   port_in_config="$(sed -n 's/^listen: *"*:\([0-9]*\)"*/\1/p' /etc/touchhub/config.yaml | head -n1)"
   PORT="${port_in_config:-$PORT}"
+  if [[ -n "$PUBLIC_URL" ]]; then
+    sed -i "s#^public_url:.*#public_url: \"$PUBLIC_URL\"#" /etc/touchhub/config.yaml
+    log "public_url set to $PUBLIC_URL; migrate the speakers again so they use it"
+  fi
 fi
 
 if [[ -d /etc/avahi/services ]]; then
@@ -198,6 +210,19 @@ ip="$(curl -fsS "http://127.0.0.1:$PORT/health" | sed -n 's/.*"public_url":"http
 version="$(/usr/local/bin/touchhubd -version)"
 cli="sudo -u touchhub touchhub-cli"
 
+# A DNS name of this machine that points back at it: speakers given that
+# name keep finding TouchHub when the IP changes, no router setting needed.
+tip=""
+if [[ "$ip" =~ ^[0-9.]+$ ]]; then
+  name="$(getent hosts "$ip" | awk '{print $2}' | grep -v '\.local$' | head -n1 || true)"
+  if [[ -n "$name" && "$name" == *.* ]] && getent ahostsv4 "$name" | awk '{print $1}' | grep -qx "$ip"; then
+    tip="  Tip: this machine is also reachable as $name. Run the install command again with
+  PUBLIC_URL=http://$name:$PORT before 'bash' (curl ... | sudo PUBLIC_URL=http://$name:$PORT bash)
+  and speakers find TouchHub even if its IP address changes.
+"
+  fi
+fi
+
 if [[ -n "$updating" ]]; then
   cat <<DONE
 
@@ -205,6 +230,7 @@ if [[ -n "$updating" ]]; then
     Version : $version
     URL     : http://$ip:$PORT
 
+$tip
 DONE
   exit 0
 fi
@@ -221,10 +247,10 @@ cat <<DONE
     API key   : $apikey
     Web login : $password
 
-  Recommended: reserve $ip for this machine in your router (FRITZ!Box:
-  Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die gleiche IPv4-Adresse").
-  Speakers are given this address when they are migrated.
-
+  Speakers are given this address when they are migrated: reserve it in
+  your router (FRITZ!Box: Heimnetz > Netzwerk > Gerät bearbeiten > "Immer die
+  gleiche IPv4-Adresse"), or use a DNS name with PUBLIC_URL (see README).
+$tip
   CLI:              $cli --help
   Migrate a speaker: $cli migrate start <speaker-ip>
   Update:           run this script again

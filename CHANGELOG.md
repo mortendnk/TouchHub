@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.14.0 (2026-12-09)
+
+### DNS names instead of fixed IP addresses
+- The address speakers are given can be a DNS name, so the router needs no fixed IP: `PUBLIC_URL=http://touchhub.fritz.box:8000` on install or update (install.sh and create-lxc.sh), then migrate the speakers again. The installers suggest the router's name of the machine when it points back at it.
+- Verwalten > System shows whether the speakers' address is an IP or a name, checks that a name points at this server and suggests one (`GET /system/address`). TouchHub warns in the log when a configured name points elsewhere.
+- Speakers added by DNS name keep their name when discovery finds them by IP; speakers with a new IP address were already found again by device ID.
+- README: update procedure for every way of running TouchHub, and the choice between a reserved IP and a DNS name.
+
 ## v0.13.1 (2026-12-07)
 
 - The release includes the Android app (signed with the project key), app version 0.13.1.

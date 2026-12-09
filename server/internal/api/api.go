@@ -195,6 +195,7 @@ func (s *Server) Mount(r chi.Router) {
 			r.Post("/system/backup", s.admin(s.systemBackup))
 			r.Get("/system/backups", s.admin(s.systemBackups))
 			r.Get("/system/logs", s.admin(s.systemLogs))
+			r.Get("/system/address", s.admin(s.systemAddress))
 			r.Post("/system/apikey/rotate", s.admin(s.rotateAdminKey))
 			r.Get("/apikeys", s.admin(s.listAPIKeys))
 			r.Post("/apikeys", s.admin(s.createAPIKey))
